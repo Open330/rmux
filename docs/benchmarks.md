@@ -2,8 +2,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/hero-v0.9.0-rmux-dark.svg">
-  <img src="benchmarks/hero-v0.9.0-rmux-light.svg" width="100%" alt="RMUX benchmark overview">
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/hero-v0.11.0-rmux-dark.svg">
+  <img src="benchmarks/hero-v0.11.0-rmux-light.svg" width="100%" alt="RMUX 0.11.0 benchmarks">
 </picture>
 
 </div>
@@ -14,25 +14,25 @@
   <img src="install/linux-light.svg" width="32" alt="Linux">
 </picture><br>Linux</h2>
 
-<p align="center"><sub>70b68ca083f6 · p50 latency, lower is faster. <a href="benchmarks/linux.csv">Full Raw Benchmarks</a></sub></p>
+<p align="center"><sub>b640f340201f · p50 latency, lower is faster. <a href="benchmarks/linux.csv">Full Raw Benchmarks</a></sub></p>
 
 <div align="center">
 
 <table align="center">
 <thead>
-<tr><th align="left">Scenario</th><th align="right">rmux</th><th align="right">tmux</th><th align="right">zellij</th><th align="right">vs tmux</th></tr>
+<tr><th align="left">Scenario</th><th align="right">rmux</th><th align="right">tmux</th><th align="right">zellij</th><th align="right">screen</th><th align="right">vs tmux</th></tr>
 </thead>
 <tbody>
-<tr><td>Create background session (default shell)</td><td align="right"><code>3.565 ms</code></td><td align="right"><code>7.565 ms</code></td><td align="right"><code>-</code></td><td align="right"><strong><kbd>🟢 2.1x faster</kbd></strong></td></tr>
-<tr><td>List sessions</td><td align="right"><code>1.744 ms</code></td><td align="right"><code>3.374 ms</code></td><td align="right"><code>16.358 ms</code></td><td align="right"><strong><kbd>🟢 1.9x faster</kbd></strong></td></tr>
-<tr><td>Split pane left/right</td><td align="right"><code>3.456 ms</code></td><td align="right"><code>3.386 ms</code></td><td align="right"><code>63.832 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
-<tr><td>Split pane top/bottom</td><td align="right"><code>3.418 ms</code></td><td align="right"><code>3.399 ms</code></td><td align="right"><code>63.769 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
-<tr><td>Send keys to pane/window</td><td align="right"><code>1.332 ms</code></td><td align="right"><code>3.422 ms</code></td><td align="right"><code>31.715 ms</code></td><td align="right"><strong><kbd>🟢 2.6x faster</kbd></strong></td></tr>
-<tr><td>Capture visible output</td><td align="right"><code>1.305 ms</code></td><td align="right"><code>3.476 ms</code></td><td align="right"><code>16.806 ms</code></td><td align="right"><strong><kbd>🟢 2.7x faster</kbd></strong></td></tr>
-<tr><td>Capture full scrollback</td><td align="right"><code>3.470 ms</code></td><td align="right"><code>3.514 ms</code></td><td align="right"><code>-</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
-<tr><td>List tabs/windows</td><td align="right"><code>3.646 ms</code></td><td align="right"><code>3.939 ms</code></td><td align="right"><code>15.966 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
-<tr><td>Grow pane by 1 cell</td><td align="right"><code>1.715 ms</code></td><td align="right"><code>3.461 ms</code></td><td align="right"><code>-</code></td><td align="right"><strong><kbd>🟢 2.0x faster</kbd></strong></td></tr>
-<tr><td>Terminate session</td><td align="right"><code>2.060 ms</code></td><td align="right"><code>3.392 ms</code></td><td align="right"><code>16.264 ms</code></td><td align="right"><strong><kbd>🟢 1.6x faster</kbd></strong></td></tr>
+<tr><td>Create background session (default shell)</td><td align="right"><code>7.516 ms</code></td><td align="right"><code>3.464 ms</code></td><td align="right"><code>-</code></td><td align="right"><code>-</code></td><td align="right"><strong><kbd>🔴 2.2x slower</kbd></strong></td></tr>
+<tr><td>List sessions</td><td align="right"><code>3.441 ms</code></td><td align="right"><code>3.488 ms</code></td><td align="right"><code>31.677 ms</code></td><td align="right"><code>3.494 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
+<tr><td>Split pane left/right</td><td align="right"><code>3.439 ms</code></td><td align="right"><code>3.475 ms</code></td><td align="right"><code>64.294 ms</code></td><td align="right"><code>-</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
+<tr><td>Split pane top/bottom</td><td align="right"><code>3.527 ms</code></td><td align="right"><code>3.489 ms</code></td><td align="right"><code>64.201 ms</code></td><td align="right"><code>-</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
+<tr><td>Send keys to pane/window</td><td align="right"><code>3.479 ms</code></td><td align="right"><code>3.442 ms</code></td><td align="right"><code>31.581 ms</code></td><td align="right"><code>3.461 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
+<tr><td>Capture visible output</td><td align="right"><code>3.431 ms</code></td><td align="right"><code>3.482 ms</code></td><td align="right"><code>31.640 ms</code></td><td align="right"><code>3.477 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
+<tr><td>Capture full scrollback</td><td align="right"><code>4.111 ms</code></td><td align="right"><code>7.444 ms</code></td><td align="right"><code>-</code></td><td align="right"><code>3.443 ms</code></td><td align="right"><strong><kbd>🟢 1.8x faster</kbd></strong></td></tr>
+<tr><td>List tabs/windows</td><td align="right"><code>3.464 ms</code></td><td align="right"><code>3.419 ms</code></td><td align="right"><code>15.666 ms</code></td><td align="right"><code>5.470 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
+<tr><td>Grow pane by 1 cell</td><td align="right"><code>3.455 ms</code></td><td align="right"><code>3.451 ms</code></td><td align="right"><code>-</code></td><td align="right"><code>-</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
+<tr><td>Terminate session</td><td align="right"><code>3.433 ms</code></td><td align="right"><code>3.459 ms</code></td><td align="right"><code>31.631 ms</code></td><td align="right"><code>3.476 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
 </tbody>
 </table>
 
@@ -45,25 +45,25 @@
   <img src="install/windows-light.svg" width="32" alt="Windows">
 </picture><br>Windows</h2>
 
-<p align="center"><sub>70b68ca083f6 · p50 latency, lower is faster. <a href="benchmarks/windows.csv">Full Raw Benchmarks</a></sub></p>
+<p align="center"><sub>b640f340201f · p50 latency, lower is faster. <a href="benchmarks/windows.csv">Full Raw Benchmarks</a></sub></p>
 
 <div align="center">
 
 <table align="center">
 <thead>
-<tr><th align="left">Scenario</th><th align="right">rmux</th><th align="right">tmux (WSL)</th><th align="right">zellij</th><th align="right">vs tmux (WSL)</th></tr>
+<tr><th align="left">Scenario</th><th align="right">rmux</th></tr>
 </thead>
 <tbody>
-<tr><td>Create background session (default shell)</td><td align="right"><code>25.381 ms</code></td><td align="right"><code>86.820 ms</code></td><td align="right"><code>-</code></td><td align="right"><strong><kbd>🟢 3.4x faster</kbd></strong></td></tr>
-<tr><td>List sessions</td><td align="right"><code>22.345 ms</code></td><td align="right"><code>92.790 ms</code></td><td align="right"><code>128.624 ms</code></td><td align="right"><strong><kbd>🟢 4.2x faster</kbd></strong></td></tr>
-<tr><td>Split pane left/right</td><td align="right"><code>32.816 ms</code></td><td align="right"><code>89.223 ms</code></td><td align="right"><code>95.949 ms</code></td><td align="right"><strong><kbd>🟢 2.7x faster</kbd></strong></td></tr>
-<tr><td>Split pane top/bottom</td><td align="right"><code>32.704 ms</code></td><td align="right"><code>90.214 ms</code></td><td align="right"><code>95.584 ms</code></td><td align="right"><strong><kbd>🟢 2.8x faster</kbd></strong></td></tr>
-<tr><td>Send keys to pane/window</td><td align="right"><code>20.829 ms</code></td><td align="right"><code>87.857 ms</code></td><td align="right"><code>83.411 ms</code></td><td align="right"><strong><kbd>🟢 4.2x faster</kbd></strong></td></tr>
-<tr><td>Capture visible output</td><td align="right"><code>21.019 ms</code></td><td align="right"><code>86.296 ms</code></td><td align="right"><code>82.153 ms</code></td><td align="right"><strong><kbd>🟢 4.1x faster</kbd></strong></td></tr>
-<tr><td>Capture full scrollback</td><td align="right"><code>21.259 ms</code></td><td align="right"><code>89.079 ms</code></td><td align="right"><code>-</code></td><td align="right"><strong><kbd>🟢 4.2x faster</kbd></strong></td></tr>
-<tr><td>List tabs/windows</td><td align="right"><code>19.537 ms</code></td><td align="right"><code>85.845 ms</code></td><td align="right"><code>78.786 ms</code></td><td align="right"><strong><kbd>🟢 4.4x faster</kbd></strong></td></tr>
-<tr><td>Grow pane by 1 cell</td><td align="right"><code>21.172 ms</code></td><td align="right"><code>85.812 ms</code></td><td align="right"><code>-</code></td><td align="right"><strong><kbd>🟢 4.1x faster</kbd></strong></td></tr>
-<tr><td>Terminate session</td><td align="right"><code>20.941 ms</code></td><td align="right"><code>88.374 ms</code></td><td align="right"><code>92.412 ms</code></td><td align="right"><strong><kbd>🟢 4.2x faster</kbd></strong></td></tr>
+<tr><td>Create background session (default shell)</td><td align="right"><code>30.811 ms</code></td></tr>
+<tr><td>List sessions</td><td align="right"><code>34.842 ms</code></td></tr>
+<tr><td>Split pane left/right</td><td align="right"><code>52.881 ms</code></td></tr>
+<tr><td>Split pane top/bottom</td><td align="right"><code>51.933 ms</code></td></tr>
+<tr><td>Send keys to pane/window</td><td align="right"><code>32.020 ms</code></td></tr>
+<tr><td>Capture visible output</td><td align="right"><code>34.369 ms</code></td></tr>
+<tr><td>Capture full scrollback</td><td align="right"><code>31.337 ms</code></td></tr>
+<tr><td>List tabs/windows</td><td align="right"><code>25.519 ms</code></td></tr>
+<tr><td>Grow pane by 1 cell</td><td align="right"><code>33.891 ms</code></td></tr>
+<tr><td>Terminate session</td><td align="right"><code>30.552 ms</code></td></tr>
 </tbody>
 </table>
 
@@ -76,27 +76,25 @@
   <img src="install/apple-light.svg" width="32" alt="macOS">
 </picture><br>macOS</h2>
 
-<p align="center"><sub>70b68ca083f6 · p50 latency, lower is faster. <a href="benchmarks/macos.csv">Full Raw Benchmarks</a></sub></p>
-
-<p align="center"><sub>macOS note: measured on a MacBook Pro. Most operations finish around 5 ms on this machine; read those rows as "same speed".</sub></p>
+<p align="center"><sub>b640f340201f · p50 latency, lower is faster. <a href="benchmarks/macos.csv">Full Raw Benchmarks</a></sub></p>
 
 <div align="center">
 
 <table align="center">
 <thead>
-<tr><th align="left">Scenario</th><th align="right">rmux</th><th align="right">tmux</th><th align="right">zellij</th><th align="right">vs tmux</th></tr>
+<tr><th align="left">Scenario</th><th align="right">rmux</th><th align="right">tmux</th><th align="right">screen</th><th align="right">vs tmux</th></tr>
 </thead>
 <tbody>
-<tr><td>Create background session (default shell)</td><td align="right"><code>4.890 ms</code></td><td align="right"><code>9.526 ms</code></td><td align="right"><code>-</code></td><td align="right"><strong><kbd>🟢 1.9x faster</kbd></strong></td></tr>
-<tr><td>List sessions</td><td align="right"><code>4.630 ms</code></td><td align="right"><code>4.564 ms</code></td><td align="right"><code>19.727 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
-<tr><td>Split pane left/right</td><td align="right"><code>4.645 ms</code></td><td align="right"><code>4.580 ms</code></td><td align="right"><code>19.657 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
-<tr><td>Split pane top/bottom</td><td align="right"><code>4.642 ms</code></td><td align="right"><code>4.576 ms</code></td><td align="right"><code>19.846 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
-<tr><td>Send keys to pane/window</td><td align="right"><code>4.616 ms</code></td><td align="right"><code>4.536 ms</code></td><td align="right"><code>19.867 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
-<tr><td>Capture visible output</td><td align="right"><code>4.617 ms</code></td><td align="right"><code>4.545 ms</code></td><td align="right"><code>19.497 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
-<tr><td>Capture full scrollback</td><td align="right"><code>4.666 ms</code></td><td align="right"><code>4.568 ms</code></td><td align="right"><code>-</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
-<tr><td>List tabs/windows</td><td align="right"><code>11.410 ms</code></td><td align="right"><code>11.635 ms</code></td><td align="right"><code>19.845 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
-<tr><td>Grow pane by 1 cell</td><td align="right"><code>4.685 ms</code></td><td align="right"><code>4.582 ms</code></td><td align="right"><code>-</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
-<tr><td>Terminate session</td><td align="right"><code>4.725 ms</code></td><td align="right"><code>4.623 ms</code></td><td align="right"><code>19.720 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
+<tr><td>Create background session (default shell)</td><td align="right"><code>6.531 ms</code></td><td align="right"><code>4.096 ms</code></td><td align="right"><code>-</code></td><td align="right"><strong><kbd>🔴 1.6x slower</kbd></strong></td></tr>
+<tr><td>List sessions</td><td align="right"><code>2.999 ms</code></td><td align="right"><code>3.379 ms</code></td><td align="right"><code>2.871 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
+<tr><td>Split pane left/right</td><td align="right"><code>7.041 ms</code></td><td align="right"><code>3.862 ms</code></td><td align="right"><code>-</code></td><td align="right"><strong><kbd>🔴 1.8x slower</kbd></strong></td></tr>
+<tr><td>Split pane top/bottom</td><td align="right"><code>7.025 ms</code></td><td align="right"><code>3.842 ms</code></td><td align="right"><code>-</code></td><td align="right"><strong><kbd>🔴 1.8x slower</kbd></strong></td></tr>
+<tr><td>Send keys to pane/window</td><td align="right"><code>2.996 ms</code></td><td align="right"><code>3.084 ms</code></td><td align="right"><code>2.877 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
+<tr><td>Capture visible output</td><td align="right"><code>3.001 ms</code></td><td align="right"><code>3.192 ms</code></td><td align="right"><code>2.885 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
+<tr><td>Capture full scrollback</td><td align="right"><code>2.844 ms</code></td><td align="right"><code>3.195 ms</code></td><td align="right"><code>2.215 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
+<tr><td>List tabs/windows</td><td align="right"><code>4.813 ms</code></td><td align="right"><code>5.401 ms</code></td><td align="right"><code>5.125 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
+<tr><td>Grow pane by 1 cell</td><td align="right"><code>2.952 ms</code></td><td align="right"><code>3.012 ms</code></td><td align="right"><code>-</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
+<tr><td>Terminate session</td><td align="right"><code>3.035 ms</code></td><td align="right"><code>3.039 ms</code></td><td align="right"><code>2.821 ms</code></td><td align="right"><strong><kbd>≈ same speed</kbd></strong></td></tr>
 </tbody>
 </table>
 
@@ -107,29 +105,39 @@
 
 Run the scripts locally on each OS, gather the JSON files, and generate the Markdown:
 
-```bash
-scripts/bench/run-unix.sh --out target/benchmarks/linux.json
-scripts/bench/run-windows.ps1 -Out target/benchmarks/windows.json
-scripts/bench/run-unix.sh --out target/benchmarks/macos.json
-python3 scripts/bench/render.py target/benchmarks/*.json --output docs/benchmarks.md
+```sh
+scripts/bench/run-unix.sh --out ../rmux-benchmarks/linux.json
+scripts/bench/run-windows.ps1 -Out ../rmux-benchmarks/windows.json
+scripts/bench/run-unix.sh --out ../rmux-benchmarks/macos.json
+python3 scripts/bench/render.py ../rmux-benchmarks/*.json --native-only \
+  --output ../rmux-benchmarks/report.md --asset-dir ../rmux-benchmarks/assets
 ```
 
-Each OS measures itself locally, so no number here includes SSH or remote-shell latency.
+Each OS measures itself locally, without SSH or remote-shell latency.
+To regenerate this page from the original JSON files recorded in `benchmarks/campaign.json`:
 
-Note: Scripts run safely in isolated sessions and only kill their own test processes.
+```sh
+python3 scripts/bench/render.py ../rmux-benchmarks/*.json --native-only \
+  --publish-docs --campaign docs/benchmarks/campaign.json \
+  --output docs/benchmarks.md --asset-dir docs/benchmarks
+```
 
 ## Methodology
 
-The `render.py` script updates this Markdown file and linked CSVs based on the JSON results.
+The renderer generates this page and the linked CSVs from the JSON results.
+The CSVs include every sample, p50 and p95. Unix runs use 15 iterations; Windows uses 5.
 
-Each JSON artifact records the commit, platform, tool versions and every p50/p95 sample behind a cell.
+`-` means unavailable or not measured. Missing results are never estimated.
+`≈ same speed` spans 0.80x to 1.25x.
+Zellij and GNU screen results cover exact equivalents or close approximations.
 
-`-`: Operation is unavailable or not comparable. Missing adapters and failed samples are omitted, never estimated.
+Linux was measured on x86_64; macOS on a Mac mini with Apple Silicon.
+Zellij is omitted on macOS because its session cleanup failed intermittently.
+Windows 11 has no native comparator in this run, so no ratio is shown.
+Linux timings cluster near the measurement driver's resolution; small differences may be hidden.
 
-Zellij and GNU screen: results only show exact equivalents or close approximations.
-
-Tools reached through a compatibility layer are labelled as such, and the JSON records each measured tool's environment. On Windows the ratio compares RMUX against tmux under WSL, never against a native Windows multiplexer.
-
-`≈ same speed` spans 0.80x to 1.25x, the spread repeated samples actually show on these hosts; a narrower claim would publish host noise as a result.
-
-Generated at `2026-07-16T22:27:58Z` from commit `70b68ca083f6`.
+Measured on December 1, 2026 with scripts `b640f340201fcd77f2317d9fcd285fd19f4c604b`
+and published v0.11.0 binaries from `d9f8563c07478319ed595c56cbe4cbeba1d483a7`.
+The corrected measurement scripts are not yet publicly verifiable; their publication
+is planned with RMUX 0.11.1. These results do not include the 0.11.1 performance fixes.
+Generated at `2026-12-01T21:58:55Z`.

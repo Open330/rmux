@@ -20,7 +20,7 @@ fn timer_snapshot(handler: &RequestHandler, target: &WindowTarget) -> (u64, toki
         .expect("silence timer is armed")
 }
 
-async fn settled_timer_snapshot(
+pub(super) async fn settled_timer_snapshot(
     handler: &RequestHandler,
     target: &WindowTarget,
 ) -> (u64, tokio::time::Instant) {
@@ -243,7 +243,7 @@ async fn link_window_kill_clears_replaced_group_alerts_before_deadline_fanout() 
         for session_name in [&owner, &peer] {
             assert!(state
                 .sessions
-                .session_mut(session_name)
+                .session_setup(session_name)
                 .expect("destination group member exists")
                 .add_winlink_alert_flags(0, stale_flags));
         }

@@ -438,7 +438,9 @@ fn probe_connected_server_reports_incompatible_wire_version() {
     assert!(matches!(error, AutoStartError::IncompatibleDaemon { .. }));
     let message = error.to_string();
     assert!(message.contains("running daemon from an older release uses incompatible protocol 1"));
-    assert!(message.contains("rmux -S /tmp/rmux-probe-wire-v1.sock kill-server"));
+    assert!(message.ends_with(
+        "\nrmux: stopping this daemon ends its sessions and running processes. Save your work with the matching client first.\nrmux: run `rmux -S /tmp/rmux-probe-wire-v1.sock kill-server` to stop it, then retry."
+    ));
     server_thread
         .join()
         .expect("probe server thread should exit");
@@ -586,4 +588,46 @@ fn auto_start_treats_competing_startup_success_as_connected() {
         "polling success should win even if another daemon bound first"
     );
     assert_eq!(launch_calls.load(Ordering::Relaxed), 1);
+}
+
+mod fd_inheritance_support {
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/support/daemon_fd_inheritance.rs"
+    ));
+}
+
+#[test]
+fn cli_hidden_daemon_closes_high_inherited_fd() {
+    fd_inheritance_support::check(
+        "auto_start::tests::cli_hidden_daemon_closes_high_inherited_fd",
+        |binary, endpoint| {
+            #[cfg(target_os = "linux")]
+            {
+                use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+                // SAFETY: eventfd returns a fresh descriptor owned only here.
+                let raw = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC) };
+                assert!(raw >= 0);
+                let ready = unsafe { OwnedFd::from_raw_fd(raw) };
+                let mut command = super::hidden_daemon_command_preserving_fd(
+                    binary,
+                    endpoint,
+                    &AutoStartConfig::disabled(),
+                    false,
+                    ready.as_raw_fd(),
+                );
+                rmux_os::daemon::spawn_hidden_daemon_command(&mut command).unwrap()
+            }
+            #[cfg(not(target_os = "linux"))]
+            {
+                let mut command = super::hidden_daemon_command(
+                    binary,
+                    endpoint,
+                    &AutoStartConfig::disabled(),
+                    false,
+                );
+                rmux_os::daemon::spawn_hidden_daemon_command(&mut command).unwrap()
+            }
+        },
+    );
 }

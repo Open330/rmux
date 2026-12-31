@@ -31,7 +31,7 @@ async fn new_session(handler: &RequestHandler, session_name: &SessionName) {
             environment: None,
         }))
         .await;
-    assert!(matches!(response, Response::NewSession(_)));
+    crate::session_fixture::assert_new_session(&response);
 }
 
 async fn new_window(handler: &RequestHandler, session_name: &SessionName) -> WindowTarget {
@@ -1018,7 +1018,7 @@ async fn destroy_control_switch_queues_committed_session_change_after_target_dis
     tokio::time::timeout(Duration::from_secs(5), pause.reached.notified())
         .await
         .expect("destroy switch reaches the post-commit pause");
-    handler
+    let _ = handler
         .state
         .lock()
         .await
@@ -1612,7 +1612,7 @@ async fn nonclosing_control_queue_revalidates_session_id_before_implicit_mutatio
         .id();
     let replacement_session_id = {
         let mut state = handler.state.lock().await;
-        state
+        let _ = state
             .sessions
             .remove_session(&alpha)
             .expect("original session removal succeeds");
@@ -2013,11 +2013,15 @@ async fn failed_session_exit_finishes_stale_identity_without_destroying_recreate
     ));
     let state = handler.state.lock().await;
     assert_eq!(
-        state.sessions.session(&alpha).map(rmux_core::Session::id),
+        state.sessions.session(&alpha).map(|session| session.id()),
         Some(new_session_id)
     );
 }
 
+mod lifecycle_characterization;
+
+#[path = "handler_control_lifecycle_tests/switch_cleanup.rs"]
+mod switch_cleanup;
 #[tokio::test]
 async fn switching_last_client_reaps_only_unattached_opted_in_source() {
     for attached in [false, true] {
@@ -2090,3 +2094,38 @@ async fn switching_last_client_reaps_only_unattached_opted_in_source() {
         }
     }
 }
+
+#[tokio::test]
+async fn server_exit_tells_a_control_client_every_session_close_and_leaves_it_open() {
+    // tmux 3.7b, measured for kill-server, SIGTERM and SIGINT: a control client
+    // hears one `%sessions-changed` per session the exit closes, its own included,
+    // and only then the shutdown drain's bare `%exit`.
+    let handler = RequestHandler::new();
+    let alpha = session_name("server-exit-alpha");
+    let beta = session_name("server-exit-beta");
+    new_session(&handler, &alpha).await;
+    new_session(&handler, &beta).await;
+    let mut rx = register_control_session(&handler, 42_470, alpha.clone()).await;
+    let _ = drain_control_events(&mut rx);
+
+    // The second stop of the same exit adds nothing.
+    for _ in 0..2 {
+        let killed = handler
+            .handle(Request::KillServer(rmux_proto::KillServerRequest))
+            .await;
+        assert!(matches!(killed, Response::KillServer(_)), "{killed:?}");
+    }
+
+    let events = drain_control_events(&mut rx);
+    assert_has_no_exit(&events);
+    let closes = events
+        .iter()
+        .filter(|event| {
+            matches!(event, ControlServerEvent::Notification(line) if line == "%sessions-changed")
+        })
+        .count();
+    assert_eq!(closes, 2, "{events:?}");
+}
+
+#[path = "handler_control_lifecycle_tests/session_destruction.rs"]
+mod session_destruction;

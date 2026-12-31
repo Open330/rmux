@@ -13,31 +13,38 @@ use std::thread;
 use std::os::unix::process::CommandExt;
 
 const FULL_HELPER_OVERRIDE_ENV: &str = "RMUX_FULL_BINARY_PATH";
-const PUBLIC_BINARY_OVERRIDE_ENV: &str = "RMUX_INTERNAL_PUBLIC_BINARY_PATH";
 #[cfg(windows)]
 const INTERNAL_CLIENT_SHELL_ENV: &str = "RMUX_INTERNAL_CLIENT_SHELL";
-#[cfg(windows)]
-const TMUX_COMPAT_OVERRIDE_ENV: &str = "RMUX_INTERNAL_INVOKED_AS_TMUX";
 
 pub(super) fn exec_full_helper(args: &[OsString]) -> Result<i32, String> {
     let helper = full_helper_path()?;
+    let helper =
+        rmux_os::build_identity::resolve(helper.as_os_str()).map_err(|error| error.to_string())?;
     let mut command = Command::new(&helper);
+    #[cfg(unix)]
+    command
+        .arg0(env::current_exe().map_err(|error| error.to_string())?)
+        .arg(crate::helper_handoff::FULL_HELPER)
+        .args(args);
+    #[cfg(not(unix))]
     command.args(args.iter().skip(1));
-    if let Ok(current) = env::current_exe() {
-        command.env(PUBLIC_BINARY_OVERRIDE_ENV, current);
-    }
     #[cfg(windows)]
-    set_windows_client_shell_handoff(&mut command, super::parse::invoking_client_shell());
-    #[cfg(windows)]
-    if invoked_as_tmux(args) {
-        command.env(TMUX_COMPAT_OVERRIDE_ENV, "1");
+    {
+        command.env(
+            "RMUX_INTERNAL_PUBLIC_BINARY_PATH",
+            env::current_exe().map_err(|error| error.to_string())?,
+        );
+        set_windows_client_shell_handoff(
+            &mut command,
+            crate::windows_shell::invoking_client_shell(),
+        );
+        if invoked_as_tmux(args) {
+            command.env("RMUX_INTERNAL_INVOKED_AS_TMUX", "1");
+        }
     }
 
     #[cfg(unix)]
     {
-        if let Some(argv0) = args.first() {
-            command.arg0(argv0);
-        }
         let error = command.exec();
         Err(format!(
             "failed to exec private rmux helper '{}': {error}",

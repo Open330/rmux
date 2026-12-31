@@ -1,5 +1,143 @@
 # Changelog
 
+## Unreleased (fork)
+
+- Repaint only the changed cells of same-width styled rows in panes and
+  popups, including bordered popups, when the session uses default character
+  widths.
+- Paint horizontal pane borders as one run per row instead of moving the cursor
+  for every cell.
+
+## 0.11.1
+
+See the [upgrade instructions and known limitations](docs/release/0.11.1.md)
+before restarting RMUX. Stopping a server ends its sessions and the
+programs running in them.
+
+Upgrade the client, server and apps that use `rmux-sdk` together.
+The wire envelope still declares version 9, but unchanged version
+numbers alone do not prove interchangeability with published 0.11.0.
+
+### Changed
+
+- On Linux, macOS and Windows, `respawn-pane --isolated SESSION:%ID -- program`
+  starts a command directly on a fresh terminal in an exited pane (#273).
+- Read-only viewers now refuse server requests to run commands on detach
+  or lock, or to suspend the client. A detach still disconnects the viewer.
+  The protection lasts until the viewer reconnects, even if write access
+  returns. Apps embedding `rmux-client` must opt in with
+  [`AttachTerminalPolicy::hardened()`](docs/human-friendly-config.md#read-only-attachments).
+- Apps can now copy text from a pane by default. `set-clipboard` changed
+  from `external` to `on`. Set it back to `external` to ignore app copies
+  and keep copying your own selections. Clipboard reads now default to
+  `get-clipboard off` instead of `buffer`.
+- The new `application-clipboard auto` setting also tries to copy text on
+  the server using `wl-copy` or `xclip` on Linux, `pbcopy` on macOS or the
+  Windows clipboard. Set it to `off` to keep only the RMUX buffer and
+  terminal forwarding for app copies. The copy message shows the source
+  pane and character count even if the system clipboard write fails.
+- Control clients can opt in to `%pane-exited` notifications across all
+  sessions with `refresh-client -f pane-exited`.
+- The build now uses `x25519-dalek` 3.0.0, `curve25519-dalek` 5.1.0 and
+  `pin-project-lite` 0.2.19.
+
+### Fixed
+
+- On macOS, the server retains less memory after you close panes with
+  large scrollback histories. RMUX now stores scrollback in blocks of
+  256 lines. (#276)
+- On Linux, `#{pane_current_command}` shows `bash` after a script runs
+  `unset TMUX` and then `exec bash`. It used to show `unset`. In control
+  mode, only `send-keys` accepts more than 1,000 arguments, including long
+  `send-keys -H` lists, within the 16 KiB command-line limit. Thanks to
+  slchenchn for both reports in #277.
+- A read-only viewer no longer blocks `send-keys` from a separate script.
+  `send-keys -c` still checks the named client. Thanks to Pandurangaraju M
+  for #275.
+- JSON output from `list-panes` and `list-windows` preserves separators,
+  newlines and Unicode text.
+- In control mode, pane output stays outside command replies. Format
+  subscriptions use the subscribing client's settings and track each
+  index where a window is linked.
+- You can cancel a window snapshot read even when a named pipe is waiting
+  for a writer. Checking a script with `source-file -n` leaves the pipe closed.
+- In grouped sessions, window options and hooks follow the window when
+  you move it. Unlinking it frees the old index for reuse.
+- RMUX displays OSC 7501 titles and messages as plain text. Session
+  status uses the pane numbers you see on screen.
+- On Unix, RMUX accepts a valid OSC 7501 `blocked` report as soon as it
+  completes, even during a foreground handoff. No prior query is needed.
+- App copies that fit `input-buffer-size` no longer face a second 8 MiB
+  limit. The default input limit remains 1 MiB.
+- Slow terminals can stay connected while output catches up. On Linux,
+  RMUX tries to restore terminal settings after a client crash.
+- On Windows, text following an incomplete title sequence from the system
+  console stays visible. RMUX also retries certain console attachment errors.
+
+### Known limitations
+
+- Windows 10 still needs native testing for the launcher issue (#238).
+  Windows 11 results cannot confirm Windows 10 behavior.
+- A shared terminal cannot identify who wrote a queued report. A stale
+  question can remain visible. See the
+  [program status limits](docs/program-status.md#shared-terminals-and-isolation).
+- Large copies on macOS can still fail intermittently.
+
+## 0.11.0
+
+### Terminal
+
+- Support OSC 7501 program status (protocol revision 0.4). Panes answer the
+  `OSC 7501 ; ?` capability query and store bounded per-pane records exposed
+  through `pane_program_status*` and `session_program_status_json` formats.
+  Shell prompts (OSC 133 A), process exit and, on Unix, foreground
+  process-group changes expire active records; RIS clears them. tmux 3.7b
+  ignores OSC 7501, so this is a documented product divergence.
+- #259: answer SIXEL capability queries when native SIXEL passthrough is enabled
+  and permitted by `allow-passthrough`; retained-image support is unchanged.
+
+### Command prompt
+
+- #261: complete command names and aliases, including configured aliases, with
+  a choice menu that reconciles its visible entries after terminal resizing.
+
+### Portability
+
+- #254: use `portable-atomic` on targets without native 64-bit atomics and add
+  a PowerPC Linux build and test gate; other targets keep native `std` atomics.
+
+### Copy mode
+
+- Keep the selection, search and viewport when copy mode receives a resize to
+  its current size.
+
+### ratatui-rmux
+
+- Breaking: depend on `ratatui-core` 0.1 instead of `ratatui = "=0.29.0"`
+  aliased under the `ratatui-core` name. `PaneWidget` now implements
+  `ratatui_core::widgets::Widget` and paints into
+  `ratatui_core::buffer::Buffer`, which is the `Buffer` of every ratatui 0.30.x
+  release. Hosts on ratatui 0.30 can render it; hosts still on ratatui 0.29
+  can no longer pass their `Buffer`, `Rect`, `Style` or `Color` and must
+  upgrade to ratatui 0.30 or stay on ratatui-rmux 0.10. The `rmux` binary
+  itself still uses ratatui 0.29.
+
+### Protocol
+
+- Move detached RPC from wire version 8 to wire version 9 for control-mode
+  format subscriptions. An already-running pre-0.10 daemon must be restarted,
+  as must a 0.10.0 daemon, before connecting a 0.11.0 client. Restarting the
+  daemon ends its open sessions.
+
+### Remaining boundaries
+
+- On Unix, OSC 7501 foreground attribution is heuristic (variant B). If the daemon is
+  behind on PTY reads, a complete old-program report still unread when its
+  successor takes the foreground can be attributed to the successor. The first
+  new-program report is preserved without a capability query. An incorrectly
+  attributed active report has no heartbeat timeout; see
+  [program status lifetime and bounds](docs/program-status.md#lifetime-and-bounds).
+
 ## 0.10.0
 
 ### SDK
@@ -43,26 +181,6 @@
   process left unstyled.
 
 ### Reliability and performance
-
-- Reap `destroy-unattached` sessions after their last attached or control client
-  switches away, preserving grouped windows and sessions with other clients.
-
-- Send only changed self-contained popup rows during child-output refreshes,
-  while retaining full frames for client refresh, resize, overlay replacement,
-  and screen restoration. Identical popup frames produce no terminal output;
-  overlapping drawing operations conservatively retain full-frame rendering.
-- Batch Unix popup PTY reads using an 8 ms window and a 256 KiB limit, so
-  split TUI writes do not trigger a full popup refresh for every read. Idle
-  popups remain asleep and sustained output cannot extend the batch deadline.
-
-- Defer periodic status frames while their region intersects a popup or menu,
-  including nested popup menus and top or multi-row status bars. Status bars
-  outside the overlay continue updating; overlapping bars resume after close.
-
-- Paint popup content rows directly in their final state instead of clearing
-  the whole popup first. Shorter and missing rows still erase stale content;
-  ANSI styles and Unicode clipping are preserved. This removes the blank
-  prepaint phase that can flash during popup updates over a PTY or SSH.
 
 - Linearize pane generation, output sequence, invalidation revision, transcript
   capture, and observer registration. Mutations without output bytes now wake

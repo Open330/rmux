@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "scope": "STATIC_SOURCE_LEDGER_INVENTORY",
+  "catalogue": {
+    "path": "scripts/tmux-shims/catalogue.json",
+    "sha256": "04993e25f2b153991425385fe09c23015b93e9fd83f7b0dbe1e530c9a0a52a4e"
+  },
+  "inputs": [
+    {
+      "path": "tests/reference/tmux_compat/divergences.toml",
+      "sha256": "8ff6432dd155e198e20cb7028d579266709fe7586744484d9e7bce4c562ef31c"
+    },
+    {
+      "path": "docs/validation/reference-contracts.json",
+      "sha256": "1749c445b03e7d51d6ae3630a2e521a42a25a13f236e84757da6f338db17c0de"
+    },
+    {
+      "path": "docs/validation/legacy-scenarios.json",
+      "sha256": "056584e8e032175b7ac35b7e15c0f7108aff3e908ea80b094ea4720af0a36865"
+    },
+    {
+      "path": "tests/reference/tmux_compat/frozen_reference.yaml",
+      "sha256": "6b18ee8ac9a8b2730bd58bb81282fbbd71a1ae3d425459672a1374c40cc53471"
+    }
+  ],
+  "counts": {
+    "sources": 1099,
+    "divergences": 66
+  },
+  "check": "python3 scripts/tmux_shim_inventory.py check",
+  "runtime_credit": false
+}

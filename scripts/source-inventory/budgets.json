@@ -1,0 +1,18 @@
+{
+  "schema": "rmux-source-budget/1",
+  "unit": "handwritten production LF physical lines measured by scripts/source-inventory/inventory.py",
+  "G": {
+    "production_lines": 301947,
+    "status": "not met",
+    "deferred_to": "0.12",
+    "basis": "Plan 28 target G = B0 - 1142, with B0 = 303089 production lines measured at the plan acceptance commit 8bdeb7632, which is absent from the squashed public history.",
+    "decision": "On 2026-11-24, the inventory counted 362972 production lines at revision 248b5008858be74aadb50b8f080abedce84a0ed5, 61025 above G. Meeting G is deferred to 0.12 and the production ratchet below is enforced meanwhile."
+  },
+  "production_ratchet": {
+    "production_lines": 366870,
+    "measured_revision": "1d99478e330509430e57839362053b4f27f16c29",
+    "production_growth_envelope": 2053,
+    "production_growth_justification": "The 0.11.0 inventory at d9f8563c measured 364675 production lines, exactly the previous limit of 362622 plus 2053. The 0.11.1 tree at f84772d4 added 1101 lines. Subsequent fixes and restorations added a net 1094 lines, mainly for Tab completion, API compatibility, FIFO reads and OSC 7501 handling. The measured 0.11.1 baseline is 366870 lines, with no reduction credit or production reclassification.",
+    "production_growth_decision": "On 2026-12-15, the 0.11.1 release mandate set the new baseline at the measured revision with the same relative growth limit of 2053 lines. The resulting ceiling is 368923 lines. G remains unmet and deferred to 0.12."
+  }
+}

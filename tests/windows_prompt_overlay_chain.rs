@@ -1,5 +1,8 @@
 #![cfg(windows)]
 
+#[path = "support/private_endpoint.rs"]
+mod private_endpoint;
+
 use std::error::Error;
 use std::io;
 use std::process::{Command, Output, Stdio};
@@ -127,7 +130,15 @@ struct AttachGuard {
 impl AttachGuard {
     fn spawn(label: &str, session: &str) -> Result<Self, Box<dyn Error>> {
         let child = ChildCommand::new(rmux_binary())
-            .args(["-L", label, "attach-session", "-t", session])
+            .args([
+                "-L",
+                label,
+                "-S",
+                &private_endpoint::socket_path(label),
+                "attach-session",
+                "-t",
+                session,
+            ])
             .size(TerminalSize::new(100, 30))
             .spawn()?;
         wait_for_attach_client(label, session, ATTACH_READY_TIMEOUT)?;
@@ -371,14 +382,15 @@ fn wait_for_child_exit(child: &mut SpawnedPty, timeout: Duration) -> bool {
 
 fn rmux_command(label: &str) -> Command {
     let mut command = Command::new(rmux_binary());
-    command.args(["-L", label]);
+    command.args(["-L", label, "-S", &private_endpoint::socket_path(label)]);
     command
 }
 
 fn rmux_binary() -> std::path::PathBuf {
-    std::env::var_os("RMUX_PROMPT_OVERLAY_RMUX_BIN")
+    let selected = std::env::var_os("RMUX_PROMPT_OVERLAY_RMUX_BIN")
         .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| env!("CARGO_BIN_EXE_rmux").into())
+        .unwrap_or_else(|| env!("CARGO_BIN_EXE_rmux").into());
+    rmux_os::build_identity::resolve(selected.as_os_str()).expect("candidate executable identity")
 }
 
 fn assert_success(output: Output, context: &str) -> Result<Output, Box<dyn Error>> {

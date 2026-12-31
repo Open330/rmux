@@ -15,6 +15,25 @@ fn function_body<'a>(source: &'a str, name: &str, next_name: &str) -> &'a str {
 
 #[test]
 fn package_verifier_tolerates_process_exit_during_cleanup() {
+    #[cfg(windows)]
+    {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let powershell =
+            std::path::PathBuf::from(std::env::var_os("SystemRoot").expect("Windows system root"))
+                .join("System32/WindowsPowerShell/v1.0/powershell.exe");
+        let output = std::process::Command::new(powershell)
+            .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+            .arg(root.join("tests/windows_package_cleanup_spec.ps1"))
+            .arg(root.join("scripts/verify-package-windows.ps1"))
+            .output()
+            .expect("run native package cleanup regression");
+        assert!(
+            output.status.success(),
+            "native package cleanup failed:\n{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
     let stop = function_body(VERIFIER, "Stop-ProcessIfRunning", "Remove-PackageDaemon");
     assert!(stop.contains("$Process.HasExited"));
     assert!(stop.contains("$Process.Kill()"));
@@ -29,6 +48,7 @@ fn package_verifier_tolerates_process_exit_during_cleanup() {
         "Stop-ProcessIfRunning $Daemon.Process",
         "Stop-ProcessIfRunning $process",
         "Stop-ProcessIfRunning $concurrentInstaller",
+        "Stop-ProcessIfRunning $killer",
     ] {
         assert!(
             VERIFIER.contains(caller),
@@ -145,6 +165,33 @@ fn package_verifier_preserves_cargo_fallback_and_zip_binary_environment() {
             mouse.contains(required),
             "mouse package smoke lost {required:?}"
         );
+    }
+}
+
+#[test]
+fn choose_tree_uses_the_installed_release_cli_and_the_archived_driver() {
+    let (_, smoke) = VERIFIER
+        .split_once("if ($RunMouseBorderSmoke) {")
+        .expect("mouse smoke gate");
+    let (mut smoke, _) = smoke.split_once("\n    }").expect("end of mouse smoke");
+    for step in [
+        "InvokeMouseBorderSmoke $binary $daemonBinary $NextestArchive",
+        "if ($RequireReleaseArtifact -and -not [string]::IsNullOrWhiteSpace($NextestArchive))",
+        "$installDir = Join-Path $tmpRoot \"choose-tree/bin\"",
+        "Join-Path $packageRoot \"install.ps1\") -InstallDir $installDir",
+        "if ($LASTEXITCODE -ne 0) { Fail",
+        "$previous = $env:RMUX_PROMPT_OVERLAY_RMUX_BIN",
+        "try {",
+        "$env:RMUX_PROMPT_OVERLAY_RMUX_BIN = Join-Path $installDir \"rmux.exe\"",
+        "run-nextest-package-smoke.ps1",
+        "-Archive $NextestArchive -Package rmux -TestTarget windows_prompt_overlay_chain",
+        "-TestName command_prompt_can_chain_choose_tree_through_windows_attach",
+        "} finally {",
+        "$env:RMUX_PROMPT_OVERLAY_RMUX_BIN = $previous",
+    ] {
+        (_, smoke) = smoke
+            .split_once(step)
+            .unwrap_or_else(|| panic!("missing or misplaced installed choose-tree step: {step}"));
     }
 }
 

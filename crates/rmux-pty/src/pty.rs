@@ -2,22 +2,26 @@ use std::io;
 
 #[cfg(unix)]
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd, RawFd};
-use std::sync::Arc;
 #[cfg(unix)]
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::backend;
 #[cfg(all(not(unix), not(windows)))]
 use crate::unsupported_op;
+#[cfg(windows)]
+use crate::ProcessId;
 #[cfg(all(not(unix), not(windows)))]
 use crate::PtyError;
 use crate::{Result, TerminalGeometry, TerminalSize};
 #[cfg(unix)]
 use rustix::termios::{tcgetattr, LocalModes};
 
-#[cfg(any(unix, windows))]
-const DEFAULT_PTY_WRITE_TIMEOUT: Duration = Duration::from_secs(2);
+mod io_endpoint;
+pub use io_endpoint::PtyIo;
+#[cfg(unix)]
+pub(crate) use io_endpoint::SessionLeaderExit;
 
 #[cfg(unix)]
 /// The slave endpoint of a Unix pseudoterminal pair.
@@ -56,259 +60,18 @@ impl AsRawFd for PtySlave {
     }
 }
 
-/// The I/O endpoint for a pseudoterminal.
-#[derive(Debug)]
-pub struct PtyIo {
-    #[cfg(unix)]
-    fd: Arc<OwnedFd>,
-    #[cfg(unix)]
-    startup_slave: Mutex<Option<OwnedFd>>,
-    #[cfg(windows)]
-    pty: Arc<backend::WindowsPty>,
-}
-
-impl PtyIo {
-    #[cfg(unix)]
-    pub(crate) fn new(fd: OwnedFd) -> Self {
-        Self {
-            fd: Arc::new(fd),
-            startup_slave: Mutex::new(None),
-        }
-    }
-
-    #[cfg(windows)]
-    pub(crate) fn new(pty: Arc<backend::WindowsPty>) -> Self {
-        Self { pty }
-    }
-
-    /// Queries the current terminal geometry for this PTY endpoint.
-    pub fn size(&self) -> Result<TerminalSize> {
-        #[cfg(unix)]
-        {
-            backend::query_size(self.fd.as_ref().as_fd())
-        }
-
-        #[cfg(not(unix))]
-        {
-            #[cfg(windows)]
-            {
-                backend::query_size(&self.pty)
-            }
-
-            #[cfg(not(windows))]
-            {
-                Err(PtyError::Unsupported(unsupported_op::QUERY_PTY_SIZE))
-            }
-        }
-    }
-
-    /// Resizes this PTY endpoint.
-    pub fn resize(&self, size: TerminalSize) -> Result<()> {
-        #[cfg(unix)]
-        {
-            backend::apply_size(self.fd.as_ref().as_fd(), size)
-        }
-
-        #[cfg(not(unix))]
-        {
-            #[cfg(windows)]
-            {
-                backend::apply_size(&self.pty, size)
-            }
-
-            #[cfg(not(windows))]
-            {
-                let _ = size;
-                Err(PtyError::Unsupported(unsupported_op::RESIZE_PTY))
-            }
-        }
-    }
-
-    /// Resizes this PTY endpoint, preserving optional pixel geometry where supported.
-    pub fn resize_geometry(&self, geometry: TerminalGeometry) -> Result<()> {
-        #[cfg(unix)]
-        {
-            backend::apply_geometry(self.fd.as_ref().as_fd(), geometry)
-        }
-
-        #[cfg(not(unix))]
-        {
-            #[cfg(windows)]
-            {
-                backend::apply_geometry(&self.pty, geometry)
-            }
-
-            #[cfg(not(windows))]
-            {
-                let _ = geometry;
-                Err(PtyError::Unsupported(unsupported_op::RESIZE_PTY))
-            }
-        }
-    }
-
-    /// Clones this PTY I/O endpoint.
-    pub fn try_clone(&self) -> Result<Self> {
-        #[cfg(unix)]
-        {
-            Ok(Self {
-                fd: Arc::clone(&self.fd),
-                startup_slave: Mutex::new(None),
-            })
-        }
-
-        #[cfg(not(unix))]
-        {
-            #[cfg(windows)]
-            {
-                Ok(Self {
-                    pty: Arc::clone(&self.pty),
-                })
-            }
-
-            #[cfg(not(windows))]
-            {
-                Err(PtyError::Unsupported(unsupported_op::CLONE_PTY_IO))
-            }
-        }
-    }
-
-    /// Reads bytes from this PTY endpoint, waiting for Unix readiness when needed.
-    pub fn read(&self, buffer: &mut [u8]) -> io::Result<usize> {
-        #[cfg(unix)]
-        {
-            backend::read(self.fd.as_ref().as_fd(), buffer)
-        }
-
-        #[cfg(not(unix))]
-        {
-            #[cfg(windows)]
-            {
-                self.pty.read(buffer)
-            }
-
-            #[cfg(not(windows))]
-            {
-                let _ = buffer;
-                Err(io::Error::new(
-                    io::ErrorKind::Unsupported,
-                    "pty I/O is unsupported on this platform",
-                ))
-            }
-        }
-    }
-
-    /// Attempts one nonblocking read from this Unix PTY endpoint.
-    #[cfg(unix)]
-    pub fn try_read(&self, buffer: &mut [u8]) -> io::Result<usize> {
-        backend::try_read(self.fd.as_ref().as_fd(), buffer)
-    }
-
-    /// Writes all bytes to this PTY endpoint with the default two-second timeout.
-    pub fn write_all(&self, bytes: &[u8]) -> io::Result<()> {
-        #[cfg(any(unix, windows))]
-        {
-            self.write_all_with_timeout(bytes, DEFAULT_PTY_WRITE_TIMEOUT)
-        }
-
-        #[cfg(not(any(unix, windows)))]
-        {
-            let _ = bytes;
-            Err(io::Error::new(
-                io::ErrorKind::Unsupported,
-                "pty I/O is unsupported on this platform",
-            ))
-        }
-    }
-
-    /// Writes all bytes to this PTY endpoint while write progress continues.
-    /// The timeout measures consecutive inactivity, so a timeout may occur
-    /// after the PTY accepted a prefix of `bytes`.
-    #[cfg(any(unix, windows))]
-    pub fn write_all_with_timeout(&self, bytes: &[u8], timeout: Duration) -> io::Result<()> {
-        #[cfg(unix)]
-        {
-            backend::write_all_with_timeout(self.fd.as_ref().as_fd(), bytes, timeout)
-        }
-
-        #[cfg(windows)]
-        {
-            self.pty.write_all_with_timeout(bytes, timeout)
-        }
-    }
-
-    /// Ensures that the underlying PTY endpoint is nonblocking.
-    /// Unix PTY masters are configured this way before they are exposed.
-    pub fn set_nonblocking(&self) -> io::Result<()> {
-        #[cfg(unix)]
-        {
-            backend::set_nonblocking(self.fd.as_ref().as_fd())
-        }
-
-        #[cfg(not(unix))]
-        {
-            #[cfg(windows)]
-            {
-                Err(io::Error::new(
-                    io::ErrorKind::Unsupported,
-                    "set_nonblocking is not applicable to ConPTY pipe handles; \
-                     async readiness is provided by the Tokio named-pipe driver",
-                ))
-            }
-
-            #[cfg(not(windows))]
-            {
-                Err(io::Error::new(
-                    io::ErrorKind::Unsupported,
-                    "pty I/O is unsupported on this platform",
-                ))
-            }
-        }
-    }
-
-    /// Returns the borrowed nonblocking Unix descriptor for readiness-driven
-    /// integration points such as `AsyncFd`.
-    #[cfg(unix)]
-    #[must_use]
-    pub fn as_fd(&self) -> BorrowedFd<'_> {
-        self.fd.as_ref().as_fd()
-    }
-
-    #[cfg(unix)]
-    pub(crate) fn raw_fd(&self) -> RawFd {
-        self.fd.as_ref().as_raw_fd()
-    }
-
-    /// Releases the one-shot Unix startup slave guard, if this endpoint owns
-    /// one for a pane output reader.
-    #[cfg(unix)]
-    pub fn release_startup_slave_guard(&self) {
-        let Ok(mut guard) = self.startup_slave.lock() else {
-            return;
-        };
-        let _ = guard.take();
-    }
-}
-
-#[cfg(unix)]
-impl AsFd for PtyIo {
-    fn as_fd(&self) -> BorrowedFd<'_> {
-        self.fd.as_ref().as_fd()
-    }
-}
-
-#[cfg(unix)]
-impl AsRawFd for PtyIo {
-    fn as_raw_fd(&self) -> RawFd {
-        self.fd.as_ref().as_raw_fd()
-    }
-}
-
 /// The master handle of a pseudoterminal.
 #[derive(Debug)]
 pub struct PtyMaster {
     io: PtyIo,
     #[cfg(unix)]
     startup_slave: Option<OwnedFd>,
+    /// The name of the slave of the pair this master was allocated with,
+    /// resolved once from the slave descriptor this process owned at that
+    /// moment. It is a name, never a retained descriptor, so it costs the pair
+    /// no lifetime: nothing here keeps a slave open.
+    #[cfg(unix)]
+    slave_path: Option<PathBuf>,
 }
 
 impl PtyMaster {
@@ -317,6 +80,7 @@ impl PtyMaster {
         Self {
             io: PtyIo::new(fd),
             startup_slave: None,
+            slave_path: None,
         }
     }
 
@@ -324,6 +88,25 @@ impl PtyMaster {
     pub(crate) fn with_startup_slave(mut self, slave: OwnedFd) -> Self {
         self.startup_slave = Some(slave);
         self
+    }
+
+    #[cfg(unix)]
+    fn with_slave_path(mut self, slave_path: Option<PathBuf>) -> Self {
+        self.slave_path = slave_path;
+        self
+    }
+
+    /// Returns the name of the slave of the PTY this master was allocated with.
+    ///
+    /// This describes the terminal the pair owns. It is fixed at allocation and
+    /// does not follow anything the child later does to its own descriptors, so
+    /// a child that replaces its standard input does not change it. `None` when
+    /// the name could not be resolved at allocation; there is no fallback and no
+    /// guess.
+    #[cfg(unix)]
+    #[must_use]
+    pub fn slave_path(&self) -> Option<&Path> {
+        self.slave_path.as_deref()
     }
 
     #[cfg(windows)]
@@ -354,6 +137,8 @@ impl PtyMaster {
             io: self.io.try_clone()?,
             #[cfg(unix)]
             startup_slave: None,
+            #[cfg(unix)]
+            slave_path: self.slave_path.clone(),
         })
     }
 
@@ -364,6 +149,8 @@ impl PtyMaster {
             io: self.io.try_clone()?,
             #[cfg(unix)]
             startup_slave: self.startup_slave.take(),
+            #[cfg(unix)]
+            slave_path: self.slave_path.clone(),
         })
     }
 
@@ -372,12 +159,21 @@ impl PtyMaster {
         self.io.try_clone()
     }
 
-    /// Returns whether byte writes reach a Windows ConPTY child verbatim.
+    /// Returns whether this PTY uses the system ConPTY API after spawn fallbacks.
+    /// Requested passthrough flags do not establish transparent output.
+    #[cfg(windows)]
+    #[must_use]
+    pub fn uses_system_conpty(&self) -> bool {
+        self.io.pty.uses_system_conpty()
+    }
+
+    /// Returns whether bracketed paste can use the Windows ConPTY input pipe.
     ///
-    /// Older Windows builds run ConPTY without passthrough mode and consume
-    /// bracketed-paste delimiters written through the input pipe. Callers that
-    /// must preserve those delimiters can inject Unicode console records
-    /// instead. Modern passthrough ConPTYs preserve the byte stream directly.
+    /// Retains the historical inbox paste compatibility selection and also
+    /// accepts the companion runtime. When false, callers can inject Unicode
+    /// console records to preserve paste delimiters. Despite the legacy name,
+    /// this is not a guarantee for arbitrary control sequences: the system
+    /// console can preserve paste while consuming OSC replies and output queries.
     #[cfg(windows)]
     #[must_use]
     pub fn preserves_verbatim_input(&self) -> bool {
@@ -444,6 +240,27 @@ impl PtyMaster {
             .write_all_with_stall_recovery(bytes, timeout, recovery_grace)
     }
 
+    /// Writes UTF-8 console records after earlier input-pipe operations for
+    /// this Windows PTY have completed.
+    #[cfg(windows)]
+    pub fn write_windows_console_utf8_ordered(
+        &self,
+        process_id: ProcessId,
+        bytes: &[u8],
+        timeout: Duration,
+    ) -> io::Result<()> {
+        self.io
+            .pty
+            .write_console_utf8_ordered(process_id, bytes, timeout)
+    }
+
+    /// Queues bytes as input for the program on the slave without waiting.
+    /// See [`PtyIo::queue_input`].
+    #[cfg(unix)]
+    pub fn queue_input(&self, bytes: &[u8]) -> io::Result<()> {
+        self.io.queue_input(bytes)
+    }
+
     /// Attempts to write bytes to a nonblocking Unix PTY master without waiting.
     ///
     /// Returns the number of bytes accepted immediately. Callers that need to
@@ -459,11 +276,6 @@ impl PtyMaster {
     pub fn local_echo_enabled(&self) -> io::Result<bool> {
         let termios = tcgetattr(self.io.fd.as_ref().as_fd())?;
         Ok(termios.local_modes.contains(LocalModes::ECHO))
-    }
-
-    #[cfg(unix)]
-    pub(crate) fn raw_fd(&self) -> RawFd {
-        self.io.raw_fd()
     }
 
     #[cfg(windows)]
@@ -489,8 +301,15 @@ impl PtyPair {
             let (master, slave) = backend::open_pty_pair()?;
             backend::set_nonblocking(master.as_fd())?;
 
+            // The name of the terminal this pair owns, taken once while this
+            // process holds the slave right here. Resolving it now is what
+            // makes it independent of anything the child later does to its
+            // own descriptors. A failure leaves it unknown rather than
+            // guessed. How the kernel is asked is the backend's business.
+            let slave_path = backend::slave_path(master.as_fd(), slave.as_fd());
+
             Ok(Self {
-                master: PtyMaster::new(master),
+                master: PtyMaster::new(master).with_slave_path(slave_path),
                 slave: PtySlave { fd: slave },
             })
         }
@@ -557,7 +376,68 @@ impl PtyPair {
 
 #[cfg(all(test, unix))]
 mod tests {
+    use std::ffi::OsString;
+    use std::os::fd::AsFd;
+    use std::os::unix::ffi::OsStringExt;
+    use std::path::PathBuf;
+
+    use rustix::termios::ttyname;
+
     use super::PtyPair;
+
+    /// The name the slave descriptor itself resolves to, through `ttyname`.
+    fn name_from_slave_descriptor(pair: &PtyPair) -> PathBuf {
+        let name = ttyname(pair.slave().as_fd(), Vec::new()).expect("the slave has a name");
+        PathBuf::from(OsString::from_vec(name.into_bytes()))
+    }
+
+    #[test]
+    fn each_pair_names_the_slave_it_holds() {
+        let first = PtyPair::open().expect("first pty pair");
+        let second = PtyPair::open().expect("second pty pair");
+        for pair in [&first, &second] {
+            let expected = name_from_slave_descriptor(pair);
+            assert_eq!(pair.master().slave_path(), Some(expected.as_path()));
+            let clone = pair.master().try_clone().expect("master clone");
+            assert_eq!(clone.slave_path(), Some(expected.as_path()));
+        }
+        assert_ne!(first.master().slave_path(), second.master().slave_path());
+    }
+
+    /// Darwin's `ttyname` reaches the name through `devname_r`, which `lstat`s
+    /// every entry of `/dev`. Allocating a pair must cost less than half that
+    /// walk alone: under load, an allocation containing the walk can appear
+    /// slightly faster than the separately measured walk.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn opening_a_pair_costs_less_than_walking_dev_for_its_name() {
+        use std::time::{Duration, Instant};
+
+        fn median(mut samples: Vec<Duration>) -> Duration {
+            samples.sort_unstable();
+            samples[samples.len() / 2]
+        }
+
+        const ROUNDS: usize = 31;
+        let mut open = Vec::with_capacity(ROUNDS);
+        let mut walk = Vec::with_capacity(ROUNDS);
+        for _ in 0..ROUNDS {
+            let started = Instant::now();
+            let pair = PtyPair::open().expect("pty pair");
+            open.push(started.elapsed());
+
+            let started = Instant::now();
+            let walked = name_from_slave_descriptor(&pair);
+            walk.push(started.elapsed());
+
+            assert_eq!(pair.master().slave_path(), Some(walked.as_path()));
+        }
+        let (open, walk) = (median(open), median(walk));
+        assert!(
+            2 * open < walk,
+            "opening a pair (median {open:?}) must cost less than half a /dev walk (median {walk:?})"
+        );
+    }
 
     #[test]
     fn startup_slave_guard_transfers_only_to_reader_clone() {

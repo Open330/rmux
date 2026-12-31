@@ -1,18 +1,31 @@
 # RMUX Documentation
 
-The full RMUX documentation is available at [rmux.io/docs](https://rmux.io/docs/).
+Start with the [hosted documentation](https://rmux.io/docs/) or the guides below.
+The [0.11.1 release](https://github.com/Helvesec/rmux/releases/tag/v0.11.1)
+includes downloads for Linux, macOS and Windows.
 
-It includes [installation guides](https://rmux.io/docs/get-started/), [CLI references](https://rmux.io/docs/cli/), [SDK examples](https://rmux.io/docs/examples/), [terminal automation examples](https://rmux.io/docs/examples/#/terminal-playwright), and [API documentation](https://rmux.io/docs/api/).
-
-Repository docs:
-
-- [Architecture](ARCHITECTURE.md)
+- [Windows setup](windows.md)
+- [Configuration](human-friendly-config.md)
+- [Terminal graphics](terminal-graphics.md)
+- [Program status in the status bar](program-status.md)
+- [Rust SDK](scripting-sdk.md)
 - [Web Share](web-share.md)
-- [RMUX SDK](scripting-sdk.md)
+- [CLI reference](man/rmux.1)
+- [Architecture](ARCHITECTURE.md)
+- [tmux compatibility decisions](tmux-compat-decisions.md)
 - [Roadmap](ROADMAP.md)
 - [Security assurance case](assurance-case.md)
-- [tmux compatibility decisions](tmux-compat-decisions.md)
+- [Benchmark methodology](benchmarks.md)
 
-Repository-local guides:
+Floating panes are experimental. Web Share is experimental and starts with a
+local connection by default. See each guide for configuration and limitations.
 
-- [Human-friendly starter config](human-friendly-config.md)
+## Published source snapshots
+
+These sources describe the installers and configuration shipped in 0.11.1.
+The hosted documentation is updated separately; these links retain the original
+source version.
+
+- [Unix installer](https://github.com/Helvesec/rmux/blob/d9f8563c07478319ed595c56cbe4cbeba1d483a7/scripts/install-unix-archive.sh): `d9f8563c07478319ed595c56cbe4cbeba1d483a7:scripts/install-unix-archive.sh`
+- [Windows installer](https://github.com/Helvesec/rmux/blob/d9f8563c07478319ed595c56cbe4cbeba1d483a7/scripts/install-windows.ps1): `d9f8563c07478319ed595c56cbe4cbeba1d483a7:scripts/install-windows.ps1`
+- [Configuration](https://github.com/Helvesec/rmux/blob/d9f8563c07478319ed595c56cbe4cbeba1d483a7/docs/human-friendly-config.md): `d9f8563c07478319ed595c56cbe4cbeba1d483a7:docs/human-friendly-config.md`

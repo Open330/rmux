@@ -11,9 +11,7 @@ use std::sync::{mpsc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use rmux_pty::{
-    write_windows_console_key, ChildCommand, SpawnedPty, TerminalSize, WindowsConsoleKeyEvent,
-};
+use rmux_pty::{ChildCommand, TerminalSize, WindowsConsoleKeyEvent};
 use windows_sys::Win32::Foundation::{
     CloseHandle, GetLastError, HANDLE, WAIT_ABANDONED, WAIT_OBJECT_0,
 };
@@ -48,6 +46,19 @@ const WINDOWS_BATCH_ARGV_SPECIALS: [&str; 10] = [
     "",
 ];
 
+#[path = "support/windows_job_bound.rs"]
+mod windows_job_bound;
+use windows_job_bound::{private_endpoint, run_rmux_job_bound};
+
+#[path = "support/windows_cleanup.rs"]
+mod windows_cleanup;
+use windows_cleanup::{cleanup_failed, PtyGuard, RmuxServerGuard};
+
+#[path = "support/windows_key.rs"]
+mod windows_key;
+use windows_key::write_windows_console_key;
+
+const CONSOLE_MUTEX: &str = "Local\\RMUXWindowsConsoleTestLock";
 static WINDOWS_CONSOLE_TEST_LOCK: Mutex<()> = Mutex::new(());
 static NEXT_LABEL_ID: AtomicUsize = AtomicUsize::new(0);
 
@@ -60,7 +71,7 @@ fn lock_windows_console_test() -> WindowsConsoleTestLock {
     let thread_guard = WINDOWS_CONSOLE_TEST_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let name = wide_null("Local\\RMUXWindowsConsoleTestLock");
+    let name = wide_null(CONSOLE_MUTEX);
     let handle = unsafe {
         // SAFETY: The name is a NUL-terminated UTF-16 string and the default
         // security attributes are intentionally null for a per-user test mutex.
@@ -89,8 +100,14 @@ impl Drop for WindowsConsoleTestLock {
     fn drop(&mut self) {
         unsafe {
             // SAFETY: The guard only stores handles after a successful wait.
-            let _ = ReleaseMutex(self.handle);
-            let _ = CloseHandle(self.handle);
+            let release = (ReleaseMutex(self.handle) == 0).then(io::Error::last_os_error);
+            let close = (CloseHandle(self.handle) == 0).then(io::Error::last_os_error);
+            if release.is_some() || close.is_some() {
+                cleanup_failed(format!(
+                    "test PID={} endpoint={CONSOLE_MUTEX} ReleaseMutex={release:?} CloseHandle={close:?}",
+                    std::process::id()
+                ));
+            }
         }
     }
 }
@@ -109,6 +126,14 @@ fn unique_label(prefix: &str) -> String {
         .expect("system time after epoch")
         .as_nanos();
     format!("{prefix}-{}-{now}-{sequence}", std::process::id())
+}
+
+fn fixture_error(path: &Path, error: io::Error) -> io::Error {
+    io::Error::other(format!(
+        "test PID={} endpoint={} remove fixture: {error}",
+        std::process::id(),
+        path.display()
+    ))
 }
 
 fn batch_test_path(case_dir: &Path) -> String {
@@ -154,7 +179,9 @@ impl ControlKeyOutcome {
 #[test]
 fn windows_attach_exit_emits_exited_banner() -> Result<(), Box<dyn Error>> {
     let _serial = lock_windows_console_test();
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-exit");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
 
@@ -165,11 +192,8 @@ fn windows_attach_exit_emits_exited_banner() -> Result<(), Box<dyn Error>> {
     )?;
     run_rmux(&binary, &label, ["set-option", "-g", "status", "off"])?;
 
-    let mut attach = ChildCommand::new(&binary)
-        .args(["-L", &label, "attach-session", "-t", "exitcase"])
-        .size(TerminalSize::new(100, 30))
-        .spawn()?;
-    let io = attach.master().try_clone_io()?;
+    let mut attach = PtyGuard::attach(&binary, &label, "exitcase")?;
+    let io = attach.pty.master().try_clone_io()?;
 
     wait_for_needle_or_error(&mut attach, b">", SETUP_TIMEOUT)?;
     io.write_all(b"echo RMUX_EXIT_READY\r\n")?;
@@ -177,7 +201,7 @@ fn windows_attach_exit_emits_exited_banner() -> Result<(), Box<dyn Error>> {
     io.write_all(b"echo RMUX_FINAL_TAIL & exit\r\n")?;
 
     let (exited, output) = wait_for_needle_or_terminate(&mut attach, b"[exited]", EXIT_TIMEOUT)?;
-    terminate_spawned(&mut attach);
+    drop(attach);
     assert!(
         exited,
         "attached Windows exit must print [exited]; observed output: {}",
@@ -210,15 +234,19 @@ fn windows_full_helper_client_shell_handoff_starts_power_shell_pane_when_availab
         return Ok(());
     }
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-helper-shell-handoff");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
 
     let output = Command::new(&binary)
+        .arg("-S")
+        .arg(private_endpoint::socket_path(&label))
         .arg("-L")
         .arg(&label)
         .args(["new-session", "-d", "-s", "handoff"])
-        .env("RMUX_INTERNAL_PUBLIC_BINARY_PATH", &binary)
+        .env("RMUX_INTERNAL_PUBLIC_BINARY_PATH", std::env::current_exe()?)
         .env("RMUX_INTERNAL_CLIENT_SHELL", &powershell)
         .output()?;
     assert!(
@@ -254,7 +282,9 @@ fn windows_full_helper_client_shell_handoff_starts_power_shell_pane_when_availab
 #[test]
 fn windows_batch_argv_is_rejected_before_session_creation() -> Result<(), Box<dyn Error>> {
     let _serial = lock_windows_console_test();
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-batch-argv-rejected");
     let case_dir = std::env::temp_dir().join(&label);
     let bin = case_dir.join("bin");
@@ -296,6 +326,8 @@ fn windows_batch_argv_is_rejected_before_session_creation() -> Result<(), Box<dy
     for (shape, program) in targets {
         let session = format!("batch-{shape}");
         let output = Command::new(&binary)
+            .arg("-S")
+            .arg(private_endpoint::socket_path(&label))
             .arg("-L")
             .arg(&label)
             .args(["new-session", "-d", "-s", &session, "-c", &cwd])
@@ -306,6 +338,8 @@ fn windows_batch_argv_is_rejected_before_session_creation() -> Result<(), Box<dy
             .output()?;
         assert_batch_argv_rejected(&output, &format!("new-session {shape}"));
         let has_session = Command::new(&binary)
+            .arg("-S")
+            .arg(private_endpoint::socket_path(&label))
             .arg("-L")
             .arg(&label)
             .args(["has-session", "-t", &session])
@@ -320,7 +354,8 @@ fn windows_batch_argv_is_rejected_before_session_creation() -> Result<(), Box<dy
         "rejected new-session batch targets must never execute"
     );
 
-    let _ = fs::remove_dir_all(case_dir);
+    drop(_guard);
+    fs::remove_dir_all(&case_dir).map_err(|error| fixture_error(&case_dir, error))?;
     Ok(())
 }
 
@@ -328,7 +363,9 @@ fn windows_batch_argv_is_rejected_before_session_creation() -> Result<(), Box<dy
 fn windows_batch_argv_rejection_covers_window_split_and_respawn_entries(
 ) -> Result<(), Box<dyn Error>> {
     let _serial = lock_windows_console_test();
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-batch-argv-lifecycle");
     let case_dir = std::env::temp_dir().join(&label);
     let bin = case_dir.join("bin");
@@ -347,6 +384,8 @@ fn windows_batch_argv_rejection_covers_window_split_and_respawn_entries(
     let _guard = RmuxServerGuard::new(&binary, label.clone());
 
     let anchor = Command::new(&binary)
+        .arg("-S")
+        .arg(private_endpoint::socket_path(&label))
         .arg("-L")
         .arg(&label)
         .args([
@@ -433,6 +472,8 @@ fn windows_batch_argv_rejection_covers_window_split_and_respawn_entries(
         for args in commands {
             let entry = args[0];
             let output = Command::new(&binary)
+                .arg("-S")
+                .arg(private_endpoint::socket_path(&label))
                 .arg("-L")
                 .arg(&label)
                 .args(&args)
@@ -473,14 +514,17 @@ fn windows_batch_argv_rejection_covers_window_split_and_respawn_entries(
     )?;
     assert_eq!(String::from_utf8(current.stdout)?, original);
 
-    let _ = fs::remove_dir_all(case_dir);
+    drop(_guard);
+    fs::remove_dir_all(&case_dir).map_err(|error| fixture_error(&case_dir, error))?;
     Ok(())
 }
 
 #[test]
 fn windows_cmd_default_shell_script_runs_through_cmd_wrapper() -> Result<(), Box<dyn Error>> {
     let _serial = lock_windows_console_test();
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-cmd-default-shell");
     let case_dir = std::env::temp_dir().join(&label).join("shell dir");
     fs::create_dir_all(&case_dir)?;
@@ -495,6 +539,8 @@ fn windows_cmd_default_shell_script_runs_through_cmd_wrapper() -> Result<(), Box
     let _guard = RmuxServerGuard::new(&binary, label.clone());
 
     let setup = Command::new(&binary)
+        .arg("-S")
+        .arg(private_endpoint::socket_path(&label))
         .arg("-L")
         .arg(&label)
         .args(["start-server", ";", "set-option", "-g", "default-shell"])
@@ -524,7 +570,8 @@ fn windows_cmd_default_shell_script_runs_through_cmd_wrapper() -> Result<(), Box
         escaped_output(&output)
     );
 
-    let _ = fs::remove_dir_all(case_dir);
+    drop(_guard);
+    fs::remove_dir_all(&case_dir).map_err(|error| fixture_error(&case_dir, error))?;
     Ok(())
 }
 
@@ -532,7 +579,9 @@ fn windows_cmd_default_shell_script_runs_through_cmd_wrapper() -> Result<(), Box
 #[ignore = "timing-sensitive Windows attach latency probe"]
 fn windows_attach_exit_command_returns_under_latency_budget() -> Result<(), Box<dyn Error>> {
     let _serial = lock_windows_console_test();
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-exit-latency");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
 
@@ -543,11 +592,8 @@ fn windows_attach_exit_command_returns_under_latency_budget() -> Result<(), Box<
     )?;
     run_rmux(&binary, &label, ["set-option", "-g", "status", "off"])?;
 
-    let mut attach = ChildCommand::new(&binary)
-        .args(["-L", &label, "attach-session", "-t", "exitcase"])
-        .size(TerminalSize::new(100, 30))
-        .spawn()?;
-    let io = attach.master().try_clone_io()?;
+    let mut attach = PtyGuard::attach(&binary, &label, "exitcase")?;
+    let io = attach.pty.master().try_clone_io()?;
 
     wait_for_needle_or_error(&mut attach, b">", SETUP_TIMEOUT)?;
     let started = Instant::now();
@@ -583,7 +629,9 @@ fn windows_attach_ctrl_d_returns_under_latency_budget_when_pwsh_available(
         return Ok(());
     }
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-ctrl-d-latency");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
 
@@ -602,14 +650,11 @@ fn windows_attach_ctrl_d_returns_under_latency_budget_when_pwsh_available(
     )?;
     run_rmux(&binary, &label, ["set-option", "-g", "status", "off"])?;
 
-    let mut attach = ChildCommand::new(&binary)
-        .args(["-L", &label, "attach-session", "-t", "ctrldcase"])
-        .size(TerminalSize::new(100, 30))
-        .spawn()?;
+    let mut attach = PtyGuard::attach(&binary, &label, "ctrldcase")?;
 
     wait_for_needle_or_error(&mut attach, b"PS ", SETUP_TIMEOUT)?;
     let started = Instant::now();
-    write_windows_console_key(attach.child().pid(), WindowsConsoleKeyEvent::ctrl_d())?;
+    write_windows_console_key(attach.pty.child().pid(), WindowsConsoleKeyEvent::ctrl_d())?;
     let exited = wait_for_spawned_exit_or_terminate(&mut attach, EXIT_LATENCY_TIMEOUT)?;
     let elapsed = started.elapsed();
 
@@ -629,7 +674,9 @@ fn windows_attach_ctrl_d_returns_under_latency_budget_when_pwsh_available(
 fn windows_attach_exit_latency_regression_stays_bounded_across_repeats(
 ) -> Result<(), Box<dyn Error>> {
     let _serial = lock_windows_console_test();
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-exit-latency-regression");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
     let mut samples = Vec::new();
@@ -651,11 +698,8 @@ fn windows_attach_exit_latency_regression_stays_bounded_across_repeats(
         )?;
         run_rmux(&binary, &label, ["set-option", "-g", "status", "off"])?;
 
-        let mut attach = ChildCommand::new(&binary)
-            .args(["-L", &label, "attach-session", "-t", session.as_str()])
-            .size(TerminalSize::new(100, 30))
-            .spawn()?;
-        let io = attach.master().try_clone_io()?;
+        let mut attach = PtyGuard::attach(&binary, &label, &session)?;
+        let io = attach.pty.master().try_clone_io()?;
 
         wait_for_needle_or_error(&mut attach, b">", SETUP_TIMEOUT)?;
         let started = Instant::now();
@@ -681,7 +725,9 @@ fn windows_attach_exit_latency_regression_stays_bounded_across_repeats(
 fn windows_deferred_initial_pane_accepts_immediate_control_actions_and_mutations(
 ) -> Result<(), Box<dyn Error>> {
     let _serial = lock_windows_console_test();
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-deferred-controls");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
 
@@ -786,13 +832,16 @@ fn windows_conpty_stress_survives_large_output_resize_mouse_toggles_and_detach(
         return Ok(());
     }
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-conpty-stress");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
 
-    run_rmux(
+    run_rmux_job_bound(
         &binary,
         &label,
+        true,
         [
             "new-session",
             "-d",
@@ -841,10 +890,7 @@ fn windows_conpty_stress_survives_large_output_resize_mouse_toggles_and_detach(
         CONPTY_STRESS_OUTPUT_TIMEOUT,
     )?;
 
-    let mut attach = ChildCommand::new(&binary)
-        .args(["-L", &label, "attach-session", "-t", "stress"])
-        .size(TerminalSize::new(100, 30))
-        .spawn()?;
+    let mut attach = PtyGuard::attach(&binary, &label, "stress")?;
     wait_for_needle_or_error(&mut attach, b"RMUX_STRESS_DONE", SETUP_TIMEOUT)?;
     run_rmux(&binary, &label, ["detach-client"])?;
     let detached = wait_for_spawned_exit_or_terminate(&mut attach, EXIT_LATENCY_TIMEOUT)?;
@@ -867,13 +913,16 @@ fn windows_attach_ctrl_c_interrupts_pwsh_foreground_python_when_available(
         return Ok(());
     }
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-ctrl-c-interrupt");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
 
-    run_rmux(
+    run_rmux_job_bound(
         &binary,
         &label,
+        true,
         [
             "new-session",
             "-d",
@@ -884,15 +933,12 @@ fn windows_attach_ctrl_c_interrupts_pwsh_foreground_python_when_available(
     )?;
     run_rmux(&binary, &label, ["set-option", "-g", "status", "off"])?;
 
-    let mut attach = ChildCommand::new(&binary)
-        .args(["-L", &label, "attach-session", "-t", "ctrlccase"])
-        .size(TerminalSize::new(100, 30))
-        .spawn()?;
-    let io = attach.master().try_clone_io()?;
+    let mut attach = PtyGuard::attach(&binary, &label, "ctrlccase")?;
+    let io = attach.pty.master().try_clone_io()?;
 
     wait_for_needle_or_error(&mut attach, b"PS ", SETUP_TIMEOUT)?;
     io.write_all(
-        b"python -c \"import time; print('RMUX_CTRL_C_READY', flush=True); time.sleep(10**6)\"\r\n",
+        b"python -c \"import time; print('RMUX_CTRL_C_' 'READY', flush=True); time.sleep(10**6)\"\r\n",
     )?;
     wait_for_needle_or_error(
         &mut attach,
@@ -907,7 +953,7 @@ fn windows_attach_ctrl_c_interrupts_pwsh_foreground_python_when_available(
         &io,
         "RMUX_CTRL_C_DONE",
     )?;
-    terminate_spawned(&mut attach);
+    drop(attach);
     assert!(
         rmux.returned_to_prompt,
         "attached Ctrl-C did not return to the PowerShell prompt\n{}",
@@ -929,14 +975,17 @@ fn windows_attach_ctrl_c_interrupts_foreground_python_descendant_when_available(
         return Ok(());
     }
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-ctrl-c-descendant");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
     let script = write_python_descendant_sleep_script(&label)?;
 
-    run_rmux(
+    run_rmux_job_bound(
         &binary,
         &label,
+        true,
         [
             "new-session",
             "-d",
@@ -947,11 +996,8 @@ fn windows_attach_ctrl_c_interrupts_foreground_python_descendant_when_available(
     )?;
     run_rmux(&binary, &label, ["set-option", "-g", "status", "off"])?;
 
-    let mut attach = ChildCommand::new(&binary)
-        .args(["-L", &label, "attach-session", "-t", "descctrlc"])
-        .size(TerminalSize::new(100, 30))
-        .spawn()?;
-    let io = attach.master().try_clone_io()?;
+    let mut attach = PtyGuard::attach(&binary, &label, "descctrlc")?;
+    let io = attach.pty.master().try_clone_io()?;
 
     wait_for_needle_or_error(&mut attach, b"PS ", SETUP_TIMEOUT)?;
     io.write_all(format!("python \"{}\"\r\n", script.display()).as_bytes())?;
@@ -968,7 +1014,7 @@ fn windows_attach_ctrl_c_interrupts_foreground_python_descendant_when_available(
         &io,
         "RMUX_DESC_CTRL_C_DONE",
     )?;
-    terminate_spawned(&mut attach);
+    drop(attach);
     assert!(
         rmux.returned_to_prompt,
         "attached Ctrl-C did not return after descendant foreground process\n{}",
@@ -988,13 +1034,16 @@ fn windows_send_keys_ctrl_c_interrupts_pwsh_foreground_python_when_available(
         return Ok(());
     }
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-send-ctrl-c");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
 
-    run_rmux(
+    run_rmux_job_bound(
         &binary,
         &label,
+        true,
         [
             "new-session",
             "-d",
@@ -1013,7 +1062,7 @@ fn windows_send_keys_ctrl_c_interrupts_pwsh_foreground_python_when_available(
             "send-keys",
             "-t",
             "sendctrlc:0.0",
-            "python -c \"import time; print('RMUX_PY_READY', flush=True); time.sleep(10**6)\"",
+            "python -c \"import time; print('RMUX_PY_' 'READY', flush=True); time.sleep(10**6)\"",
             "Enter",
         ],
     )?;
@@ -1043,7 +1092,9 @@ fn windows_send_keys_ctrl_c_interrupts_pwsh_foreground_python_when_available(
 #[test]
 fn windows_send_keys_ctrl_d_releases_cmd_timeout() -> Result<(), Box<dyn Error>> {
     let _serial = lock_windows_console_test();
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-send-ctrl-d-timeout");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
     let target = "ctrldtimeout:0.0";
@@ -1099,7 +1150,9 @@ fn windows_send_keys_ctrl_d_releases_cmd_timeout() -> Result<(), Box<dyn Error>>
 #[test]
 fn windows_send_keys_ctrl_d_releases_cmd_wrapped_shell_command() -> Result<(), Box<dyn Error>> {
     let _serial = lock_windows_console_test();
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-send-ctrl-d-shell-timeout");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
 
@@ -1124,6 +1177,8 @@ fn windows_send_keys_ctrl_d_releases_cmd_wrapped_shell_command() -> Result<(), B
     let deadline = Instant::now() + EXIT_TIMEOUT;
     loop {
         let status = Command::new(&binary)
+            .arg("-S")
+            .arg(private_endpoint::socket_path(&label))
             .arg("-L")
             .arg(&label)
             .args(["has-session", "-t", "ctrldshelltimeout"])
@@ -1151,15 +1206,18 @@ fn windows_send_keys_ctrl_d_does_not_release_pwsh_timeout() -> Result<(), Box<dy
         return Ok(());
     }
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-send-ctrl-d-pwsh-timeout");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
     let target = "ctrldpwshtimeout:0.0";
     let prompt = b"RMUX_TIMEOUT_READY>";
 
-    run_rmux(
+    run_rmux_job_bound(
         &binary,
         &label,
+        true,
         [
             "new-session",
             "-d",
@@ -1213,7 +1271,9 @@ fn windows_send_keys_ctrl_d_releases_wsl_python_stdin_under_pwsh_when_available(
         return Ok(());
     }
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-send-ctrl-d-pwsh-wsl");
     let case_dir = std::env::temp_dir().join(&label);
     fs::create_dir_all(&case_dir)?;
@@ -1287,15 +1347,18 @@ fn windows_send_keys_ctrl_d_multi_token_does_not_leak_following_key_after_pwsh_t
         return Ok(());
     }
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-send-ctrl-d-pwsh-multi");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
     let target = "ctrldpwshmulti:0.0";
     let prompt = b"RMUX_TIMEOUT_READY>";
 
-    run_rmux(
+    run_rmux_job_bound(
         &binary,
         &label,
+        true,
         [
             "new-session",
             "-d",
@@ -1347,12 +1410,20 @@ fn windows_send_keys_ctrl_d_recomputes_shell_policy_for_each_synchronized_pane(
         return Ok(());
     }
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-sync-mixed-ctrl-d");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
 
-    assert_mixed_shell_synchronized_ctrl_d(&binary, &label, "syncmixpwsh", "syncmixpwsh:0.1")?;
-    assert_mixed_shell_synchronized_ctrl_d(&binary, &label, "syncmixcmd", "syncmixcmd:0.0")?;
+    assert_mixed_shell_synchronized_ctrl_d(
+        &binary,
+        &label,
+        "syncmixpwsh",
+        "syncmixpwsh:0.1",
+        true,
+    )?;
+    assert_mixed_shell_synchronized_ctrl_d(&binary, &label, "syncmixcmd", "syncmixcmd:0.0", false)?;
 
     Ok(())
 }
@@ -1362,15 +1433,17 @@ fn assert_mixed_shell_synchronized_ctrl_d(
     label: &str,
     session: &str,
     control_target: &str,
+    expect_launch: bool,
 ) -> Result<(), Box<dyn Error>> {
     let cmd_target = format!("{session}:0.0");
     let pwsh_target = format!("{session}:0.1");
     let cmd_prompt = b"CMD_TIMEOUT_READY>";
     let pwsh_prompt = b"PWSH_TIMEOUT_READY>";
 
-    run_rmux(
+    run_rmux_job_bound(
         binary,
         label,
+        expect_launch,
         [
             "new-session",
             "-d",
@@ -1551,13 +1624,16 @@ fn windows_send_keys_ctrl_c_targets_only_selected_pane_and_preserves_sibling_and
         return Ok(());
     }
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-ctrl-c-target-only");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
 
-    run_rmux(
+    run_rmux_job_bound(
         &binary,
         &label,
+        true,
         [
             "new-session",
             "-d",
@@ -1643,13 +1719,16 @@ fn windows_attach_ctrl_c_stops_ping_when_available() -> Result<(), Box<dyn Error
         return Ok(());
     }
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-attach-ping-ctrl-c");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
 
-    run_rmux(
+    run_rmux_job_bound(
         &binary,
         &label,
+        true,
         [
             "new-session",
             "-d",
@@ -1660,11 +1739,8 @@ fn windows_attach_ctrl_c_stops_ping_when_available() -> Result<(), Box<dyn Error
     )?;
     run_rmux(&binary, &label, ["set-option", "-g", "status", "off"])?;
 
-    let mut attach = ChildCommand::new(&binary)
-        .args(["-L", &label, "attach-session", "-t", "pingattach"])
-        .size(TerminalSize::new(100, 30))
-        .spawn()?;
-    let io = attach.master().try_clone_io()?;
+    let mut attach = PtyGuard::attach(&binary, &label, "pingattach")?;
+    let io = attach.pty.master().try_clone_io()?;
 
     wait_for_needle_or_error(&mut attach, b"PS ", SETUP_TIMEOUT)?;
     io.write_all(b"ping -t 127.0.0.1\r\n")?;
@@ -1682,7 +1758,7 @@ fn windows_attach_ctrl_c_stops_ping_when_available() -> Result<(), Box<dyn Error
     } else {
         (false, Vec::new())
     };
-    terminate_spawned(&mut attach);
+    drop(attach);
     assert!(
         outcome.returned_to_prompt,
         "attached Ctrl-C did not stop ping and return to PowerShell\n{}",
@@ -1705,13 +1781,16 @@ fn windows_send_keys_ctrl_c_multi_token_stops_ping_when_available() -> Result<()
         return Ok(());
     }
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-send-ping-ctrl-c");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
 
-    run_rmux(
+    run_rmux_job_bound(
         &binary,
         &label,
+        true,
         [
             "new-session",
             "-d",
@@ -1792,13 +1871,16 @@ fn windows_send_keys_ctrl_c_double_token_interrupts_synchronized_panes_when_avai
         return Ok(());
     }
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-sync-ping-ctrl-c");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
 
-    run_rmux(
+    run_rmux_job_bound(
         &binary,
         &label,
+        true,
         [
             "new-session",
             "-d",
@@ -1911,33 +1993,33 @@ fn windows_attach_ctrl_c_preserves_raw_console_character_when_processed_input_is
         return Ok(());
     }
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-attach-raw-ctrl-c");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
     let script = write_raw_console_probe_script(&label)?;
     let command = format!("pwsh.exe -NoLogo -NoProfile -File {}", script.display());
 
-    run_rmux(
+    run_rmux_job_bound(
         &binary,
         &label,
+        true,
         ["new-session", "-d", "-s", "rawattach", command.as_str()],
     )?;
     run_rmux(&binary, &label, ["set-option", "-g", "status", "off"])?;
 
-    let mut attach = ChildCommand::new(&binary)
-        .args(["-L", &label, "attach-session", "-t", "rawattach"])
-        .size(TerminalSize::new(100, 30))
-        .spawn()?;
-    let io = attach.master().try_clone_io()?;
+    let mut attach = PtyGuard::attach(&binary, &label, "rawattach")?;
+    let io = attach.pty.master().try_clone_io()?;
 
     wait_for_needle_or_error(&mut attach, b"RAW_READY", RAW_CONSOLE_PROBE_READY_TIMEOUT)?;
-    write_windows_console_key(attach.child().pid(), WindowsConsoleKeyEvent::ctrl_c())?;
+    write_windows_console_key(attach.pty.child().pid(), WindowsConsoleKeyEvent::ctrl_c())?;
     thread::sleep(Duration::from_millis(150));
     io.write_all(b"x")?;
 
     let (returned, output) =
         wait_for_needle_or_terminate(&mut attach, b"CHAR_0078", EXIT_LATENCY_TIMEOUT)?;
-    terminate_spawned(&mut attach);
+    drop(attach);
     assert_raw_ctrl_c_character_observed("attached raw Ctrl-C", returned, &output);
 
     Ok(())
@@ -1955,39 +2037,41 @@ fn windows_attach_ctrl_d_preserves_raw_console_character_when_processed_input_is
     let label = unique_label("win-attach-raw-ctrl-d");
     let script = write_raw_console_probe_script(&label)?;
 
-    let mut direct = ChildCommand::new("pwsh.exe")
-        .args(["-NoLogo", "-NoProfile", "-File"])
-        .arg(&script)
-        .size(TerminalSize::new(100, 30))
-        .spawn()?;
+    let mut direct = PtyGuard::spawn(
+        ChildCommand::new("pwsh.exe")
+            .args(["-NoLogo", "-NoProfile", "-File"])
+            .arg(&script)
+            .size(TerminalSize::new(100, 30)),
+        "ConPTY/pwsh.exe/raw".to_owned(),
+    )?;
     wait_for_needle_or_error(&mut direct, b"RAW_READY", RAW_CONSOLE_PROBE_READY_TIMEOUT)?;
-    write_windows_console_key(direct.child().pid(), WindowsConsoleKeyEvent::ctrl_d())?;
+    write_windows_console_key(direct.pty.child().pid(), WindowsConsoleKeyEvent::ctrl_d())?;
     let (direct_received, direct_output) =
         wait_for_needle_or_terminate(&mut direct, b"CHAR_0004", EXIT_LATENCY_TIMEOUT)?;
-    terminate_spawned(&mut direct);
+    drop(direct);
     assert!(
         direct_received,
         "direct ConPTY raw PowerShell did not receive Ctrl-D: {}",
         escaped_output(&direct_output)
     );
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let _guard = RmuxServerGuard::new(&binary, label.clone());
     let command = format!("pwsh.exe -NoLogo -NoProfile -File {}", script.display());
-    run_rmux(
+    run_rmux_job_bound(
         &binary,
         &label,
+        true,
         ["new-session", "-d", "-s", "rawctrld", command.as_str()],
     )?;
     run_rmux(&binary, &label, ["set-option", "-g", "status", "off"])?;
 
-    let mut attach = ChildCommand::new(&binary)
-        .args(["-L", &label, "attach-session", "-t", "rawctrld"])
-        .size(TerminalSize::new(100, 30))
-        .spawn()?;
-    let io = attach.master().try_clone_io()?;
+    let mut attach = PtyGuard::attach(&binary, &label, "rawctrld")?;
+    let io = attach.pty.master().try_clone_io()?;
     wait_for_needle_or_error(&mut attach, b"RAW_READY", RAW_CONSOLE_PROBE_READY_TIMEOUT)?;
-    write_windows_console_key(attach.child().pid(), WindowsConsoleKeyEvent::ctrl_d())?;
+    write_windows_console_key(attach.pty.child().pid(), WindowsConsoleKeyEvent::ctrl_d())?;
     let (rmux_received, rmux_output) = capture_until_contains(
         &binary,
         &label,
@@ -2004,8 +2088,9 @@ fn windows_attach_ctrl_d_preserves_raw_console_character_when_processed_input_is
         b"CHAR_0078",
         EXIT_LATENCY_TIMEOUT,
     )?;
-    terminate_spawned(&mut attach);
-    let _ = fs::remove_file(&script);
+    drop(attach);
+    drop(_guard);
+    fs::remove_file(&script).map_err(|error| fixture_error(&script, error))?;
 
     assert!(
         rmux_received,
@@ -2024,15 +2109,18 @@ fn windows_send_keys_ctrl_d_preserves_raw_console_character_when_processed_input
         return Ok(());
     }
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-send-raw-ctrl-d");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
     let script = write_raw_console_probe_script(&label)?;
     let command = format!("pwsh.exe -NoLogo -NoProfile -File {}", script.display());
 
-    run_rmux(
+    run_rmux_job_bound(
         &binary,
         &label,
+        true,
         ["new-session", "-d", "-s", "rawsendd", command.as_str()],
     )?;
     run_rmux(&binary, &label, ["set-option", "-g", "status", "off"])?;
@@ -2063,7 +2151,8 @@ fn windows_send_keys_ctrl_d_preserves_raw_console_character_when_processed_input
         b"CHAR_0078",
         EXIT_LATENCY_TIMEOUT,
     )?;
-    let _ = fs::remove_file(&script);
+    drop(_guard);
+    fs::remove_file(&script).map_err(|error| fixture_error(&script, error))?;
 
     assert!(
         ctrl_d_received,
@@ -2082,15 +2171,18 @@ fn windows_send_keys_ctrl_c_preserves_raw_console_character_when_processed_input
         return Ok(());
     }
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-send-raw-ctrl-c");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
     let script = write_raw_console_probe_script(&label)?;
     let command = format!("pwsh.exe -NoLogo -NoProfile -File {}", script.display());
 
-    run_rmux(
+    run_rmux_job_bound(
         &binary,
         &label,
+        true,
         ["new-session", "-d", "-s", "rawsend", command.as_str()],
     )?;
     run_rmux(&binary, &label, ["set-option", "-g", "status", "off"])?;
@@ -2137,7 +2229,9 @@ fn windows_attach_ctrl_d_matches_direct_pwsh_foreground_python_behavior_when_ava
     }
     let native = direct_python_stdin_ctrl_d_outcome()?;
 
-    let binary = PathBuf::from(env!("CARGO_BIN_EXE_rmux"));
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
     let label = unique_label("win-ctrl-d-python-eof");
     let _guard = RmuxServerGuard::new(&binary, label.clone());
 
@@ -2154,22 +2248,19 @@ fn windows_attach_ctrl_d_matches_direct_pwsh_foreground_python_behavior_when_ava
     )?;
     run_rmux(&binary, &label, ["set-option", "-g", "status", "off"])?;
 
-    let mut attach = ChildCommand::new(&binary)
-        .args(["-L", &label, "attach-session", "-t", "ctrldpython"])
-        .size(TerminalSize::new(100, 30))
-        .spawn()?;
-    let io = attach.master().try_clone_io()?;
+    let mut attach = PtyGuard::attach(&binary, &label, "ctrldpython")?;
+    let io = attach.pty.master().try_clone_io()?;
 
     wait_for_needle_or_error(&mut attach, b"PS ", SETUP_TIMEOUT)?;
     io.write_all(
-        b"python -c \"import sys; print('RMUX_EOF_READY', flush=True); sys.stdin.read(); print('EOF_DONE', flush=True)\"\r\n",
+        b"python -c \"import sys; print('RMUX_EOF_' 'READY', flush=True); sys.stdin.read(); print('EOF_' 'DONE', flush=True)\"\r\n",
     )?;
     wait_for_needle_or_error(&mut attach, b"RMUX_EOF_READY", SETUP_TIMEOUT)?;
-    write_windows_console_key(attach.child().pid(), WindowsConsoleKeyEvent::ctrl_d())?;
+    write_windows_console_key(attach.pty.child().pid(), WindowsConsoleKeyEvent::ctrl_d())?;
 
     let (returned, output) =
         wait_for_needle_or_terminate(&mut attach, b"EOF_DONE", EXIT_LATENCY_TIMEOUT)?;
-    terminate_spawned(&mut attach);
+    drop(attach);
     let rmux = ControlKeyOutcome::from_output(returned, output);
     if rmux.returned_to_prompt != native.returned_to_prompt {
         let native_retry = direct_python_stdin_ctrl_d_outcome()?;
@@ -2186,35 +2277,14 @@ fn windows_attach_ctrl_d_matches_direct_pwsh_foreground_python_behavior_when_ava
     Ok(())
 }
 
-struct RmuxServerGuard<'a> {
-    binary: &'a Path,
-    label: String,
-}
-
-impl<'a> RmuxServerGuard<'a> {
-    fn new(binary: &'a Path, label: String) -> Self {
-        Self { binary, label }
-    }
-}
-
-impl Drop for RmuxServerGuard<'_> {
-    fn drop(&mut self) {
-        let _ = Command::new(self.binary)
-            .arg("-L")
-            .arg(&self.label)
-            .arg("kill-server")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-    }
-}
-
 fn run_rmux<const N: usize>(
     binary: &Path,
     label: &str,
     args: [&str; N],
 ) -> Result<(), Box<dyn Error>> {
     let status = Command::new(binary)
+        .arg("-S")
+        .arg(private_endpoint::socket_path(label))
         .arg("-L")
         .arg(label)
         .args(args)
@@ -2231,6 +2301,8 @@ fn run_rmux_output<const N: usize>(
     args: [&str; N],
 ) -> Result<std::process::Output, Box<dyn Error>> {
     let output = Command::new(binary)
+        .arg("-S")
+        .arg(private_endpoint::socket_path(label))
         .arg("-L")
         .arg(label)
         .args(args)
@@ -2379,6 +2451,38 @@ fn timeout_countdown_detection_does_not_match_only_the_command_line() {
     assert!(!timeout_countdown_started(b"timeout.exe /T 10000\r\n"));
 }
 
+/// The Ctrl-C and Ctrl-D probes type a `python -c` line into pwsh and then
+/// wait for a readiness marker before injecting the key. The pane echoes the
+/// typed line first, so a marker spelled out in that line satisfies the wait
+/// before python runs, and the key reaches pwsh while it is still starting
+/// python. Python must assemble each marker from adjacent literals.
+#[test]
+fn typed_python_probe_lines_do_not_echo_their_own_markers() {
+    let source = include_str!("windows_attach_exit.rs");
+    let typed_lines = source
+        .lines()
+        .filter(|line| line.contains("python -c") && line.contains("print("));
+    let mut checked = 0;
+    for line in typed_lines {
+        checked += 1;
+        for marker in [
+            "RMUX_CTRL_C_READY",
+            "RMUX_PY_READY",
+            "RMUX_EOF_READY",
+            "EOF_DONE",
+        ] {
+            assert!(
+                !line.contains(&format!("'{marker}'")),
+                "a typed probe line spells out its marker {marker}: {line}"
+            );
+        }
+    }
+    assert!(
+        checked >= 4,
+        "expected the typed python probe lines, found {checked}"
+    );
+}
+
 #[test]
 fn capture_matching_accepts_soft_wrapped_prompt_markers() {
     let wrapped = b"RMUX_TIMEOUT\r\n_READY>\r\nRMUX_TIMEOUT\r\n_READY>";
@@ -2403,7 +2507,7 @@ fn send_attach_ctrl_c_and_wait_for_marker(
     binary: &Path,
     label: &str,
     target: &str,
-    attach: &SpawnedPty,
+    attach: &PtyGuard,
     io: &rmux_pty::PtyIo,
     marker: &str,
 ) -> Result<ControlKeyOutcome, Box<dyn Error>> {
@@ -2420,7 +2524,7 @@ fn send_attach_ctrl_c_and_wait_for_marker(
         // marker and to show KeyboardInterrupt/^C, but allow a small number of
         // synthetic injection attempts before declaring the attach path broken.
         let prompt_baseline = count_occurrences(&last_capture, b"PS ");
-        write_windows_console_key(attach.child().pid(), WindowsConsoleKeyEvent::ctrl_c())?;
+        write_windows_console_key(attach.pty.child().pid(), WindowsConsoleKeyEvent::ctrl_c())?;
         let (prompt_returned, capture) = capture_until_occurrences(
             binary,
             label,
@@ -2600,32 +2704,36 @@ except KeyboardInterrupt:
 "#;
 
 fn direct_pwsh_ctrl_d_exits() -> Result<bool, Box<dyn Error>> {
-    let mut spawned = ChildCommand::new("pwsh.exe")
-        .args(["-NoLogo", "-NoProfile"])
-        .size(TerminalSize::new(100, 30))
-        .spawn()?;
+    let mut spawned = PtyGuard::spawn(
+        ChildCommand::new("pwsh.exe")
+            .args(["-NoLogo", "-NoProfile"])
+            .size(TerminalSize::new(100, 30)),
+        "ConPTY/pwsh.exe".to_owned(),
+    )?;
 
     wait_for_needle_or_error(&mut spawned, b"PS ", SETUP_TIMEOUT)?;
-    write_windows_console_key(spawned.child().pid(), WindowsConsoleKeyEvent::ctrl_d())?;
+    write_windows_console_key(spawned.pty.child().pid(), WindowsConsoleKeyEvent::ctrl_d())?;
     wait_for_spawned_exit_or_terminate(&mut spawned, Duration::from_secs(1))
 }
 
 fn direct_python_stdin_ctrl_d_outcome() -> Result<ControlKeyOutcome, Box<dyn Error>> {
-    let mut spawned = ChildCommand::new("pwsh.exe")
-        .args(["-NoLogo", "-NoProfile"])
-        .size(TerminalSize::new(100, 30))
-        .spawn()?;
-    let io = spawned.master().try_clone_io()?;
+    let mut spawned = PtyGuard::spawn(
+        ChildCommand::new("pwsh.exe")
+            .args(["-NoLogo", "-NoProfile"])
+            .size(TerminalSize::new(100, 30)),
+        "ConPTY/pwsh.exe".to_owned(),
+    )?;
+    let io = spawned.pty.master().try_clone_io()?;
 
     wait_for_needle_or_error(&mut spawned, b"PS ", SETUP_TIMEOUT)?;
     io.write_all(
-        b"python -c \"import sys; print('RMUX_EOF_READY', flush=True); sys.stdin.read(); print('EOF_DONE', flush=True)\"\r\n",
+        b"python -c \"import sys; print('RMUX_EOF_' 'READY', flush=True); sys.stdin.read(); print('EOF_' 'DONE', flush=True)\"\r\n",
     )?;
     wait_for_needle_or_error(&mut spawned, b"RMUX_EOF_READY", SETUP_TIMEOUT)?;
-    write_windows_console_key(spawned.child().pid(), WindowsConsoleKeyEvent::ctrl_d())?;
+    write_windows_console_key(spawned.pty.child().pid(), WindowsConsoleKeyEvent::ctrl_d())?;
     let (returned, output) =
         wait_for_needle_or_terminate(&mut spawned, b"EOF_DONE", EXIT_LATENCY_TIMEOUT)?;
-    terminate_spawned(&mut spawned);
+    drop(spawned);
     Ok(ControlKeyOutcome::from_output(returned, output))
 }
 
@@ -2670,7 +2778,7 @@ fn assert_raw_ctrl_c_character_observed(kind: &str, returned: bool, output: &[u8
 }
 
 fn wait_for_needle_or_error(
-    spawned: &mut SpawnedPty,
+    spawned: &mut PtyGuard,
     needle: &[u8],
     timeout: Duration,
 ) -> Result<(), Box<dyn Error>> {
@@ -2690,11 +2798,11 @@ fn wait_for_needle_or_error(
 }
 
 fn wait_for_needle_or_terminate(
-    spawned: &mut SpawnedPty,
+    spawned: &mut PtyGuard,
     needle: &[u8],
     timeout: Duration,
 ) -> Result<(bool, Vec<u8>), Box<dyn Error>> {
-    let io = spawned.master().try_clone_io()?;
+    let io = spawned.pty.master().try_clone_io()?;
     let needle = needle.to_vec();
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
@@ -2706,7 +2814,7 @@ fn wait_for_needle_or_terminate(
         Ok(Ok(found)) => Ok(found),
         Ok(Err(error)) => Err(io::Error::other(error).into()),
         Err(mpsc::RecvTimeoutError::Timeout) => {
-            terminate_spawned(spawned);
+            spawned.terminate();
             match rx.recv_timeout(Duration::from_secs(2)) {
                 Ok(Ok(result)) => Ok(result),
                 Ok(Err(error)) => Err(io::Error::other(error).into()),
@@ -2739,16 +2847,16 @@ fn read_until_io(io: &rmux_pty::PtyIo, needle: &[u8]) -> io::Result<(bool, Vec<u
 }
 
 fn wait_for_spawned_exit_or_terminate(
-    spawned: &mut SpawnedPty,
+    spawned: &mut PtyGuard,
     timeout: Duration,
 ) -> Result<bool, Box<dyn Error>> {
     let deadline = Instant::now() + timeout;
     loop {
-        if spawned.child_mut().try_wait()?.is_some() {
+        if spawned.exited()? {
             return Ok(true);
         }
         if Instant::now() >= deadline {
-            terminate_spawned(spawned);
+            spawned.terminate();
             return Ok(false);
         }
         thread::sleep(Duration::from_millis(5));
@@ -2777,7 +2885,83 @@ fn escaped_output(output: &[u8]) -> String {
         .collect()
 }
 
-fn terminate_spawned(spawned: &mut SpawnedPty) {
-    let _ = spawned.child().terminate_forcefully();
-    let _ = spawned.child_mut().wait();
+#[test]
+fn windows_cleanup_rejects_failed_kill_server() -> Result<(), Box<dyn Error>> {
+    let _serial = lock_windows_console_test();
+    let binary = PathBuf::from(rmux_os::build_identity::cargo_binary(env!(
+        "CARGO_BIN_EXE_rmux"
+    )));
+    let label = unique_label("win-cleanup");
+    let owner = RmuxServerGuard::new(&binary, label.clone());
+    run_rmux(
+        &binary,
+        &label,
+        ["new-session", "-d", "-s", "cleanup", "cmd.exe", "/D", "/K"],
+    )?;
+    let endpoint = private_endpoint::socket_path(&label);
+    let output = run_rmux_output(&binary, &label, ["display-message", "-p", "#{pid}"])?;
+    let pid: u32 = String::from_utf8(output.stdout)?.trim().parse()?;
+
+    // A missing executable fails to spawn. Libtest rejects -S with a nonzero
+    // exit. Neither can shut down the daemon, so retain the real owner.
+    let failures = [
+        (
+            "spawn",
+            binary.with_file_name(format!("{label}-missing.exe")),
+        ),
+        ("exit", std::env::current_exe()?),
+    ]
+    .map(|(stage, program)| {
+        let result = std::panic::catch_unwind(|| {
+            drop(RmuxServerGuard::new(&program, label.clone()));
+        });
+        (stage, result)
+    });
+    drop(owner);
+    rmux_client::wait_for_server_endpoint_cleanup(Path::new(&endpoint)).map_err(|error| {
+        io::Error::other(format!(
+            "server PID={pid} endpoint={endpoint} wait: {error}"
+        ))
+    })?;
+    for (stage, result) in failures {
+        let Err(error) = result else {
+            panic!("ignored kill-server {stage} failure")
+        };
+        let message = error.downcast_ref::<String>().expect("cleanup diagnostic");
+        assert!(
+            message.contains(&format!("kill-server {stage}"))
+                && message.contains(&format!("PID={pid} "))
+                && message.contains(&format!("endpoint={endpoint} ")),
+            "incomplete {stage} diagnostic: {message}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn windows_cleanup_rejects_failed_pty_teardown() -> Result<(), Box<dyn Error>> {
+    let _serial = lock_windows_console_test();
+    let command = ChildCommand::new("cmd.exe")
+        .args(["/D", "/C", "exit 0"])
+        .size(TerminalSize::new(100, 30));
+    let mut target = PtyGuard::spawn(command, "ConPTY/cmd.exe".to_owned())?;
+    assert!(wait_for_spawned_exit_or_terminate(
+        &mut target,
+        EXIT_TIMEOUT
+    )?);
+    // A wait-only handle has no Job Object. Both termination and the
+    // process-tree wait must report that error. Keep the real owner alive.
+    let pid = target.pty.child().pid().as_u32();
+    let waiter = target.pty.child().try_clone_for_wait()?;
+    let _owner = std::mem::replace(target.pty.child_mut(), waiter);
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(target)));
+    let error = result.expect_err("ignored ConPTY cleanup failure");
+    let message = error.downcast_ref::<String>().expect("cleanup diagnostic");
+    assert!(
+        message.contains(&format!("PID={pid} endpoint=ConPTY/cmd.exe "))
+            && message.contains("terminate_forcefully=Err")
+            && message.contains("wait=Err"),
+        "incomplete ConPTY diagnostic: {message}"
+    );
+    Ok(())
 }

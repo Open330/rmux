@@ -21,7 +21,7 @@ async fn swap_window_preserves_group_peer_selection_by_winlink_index() {
             let mut state = handler.state.lock().await;
             state
                 .sessions
-                .session_mut(&peer)
+                .session_setup(&peer)
                 .expect("group peer exists")
                 .select_window(1)
                 .expect("peer window selection succeeds");
@@ -53,9 +53,9 @@ async fn swap_window_permutes_group_peer_duplicate_alias_alerts_without_selectio
     create_grouped_session(&handler, peer.as_str(), &owner).await;
     {
         let mut state = handler.state.lock().await;
-        let peer_session = state
+        let mut peer_session = state
             .sessions
-            .session_mut(&peer)
+            .session_setup(&peer)
             .expect("group peer exists");
         peer_session
             .select_window(1)
@@ -93,14 +93,14 @@ async fn swap_window_preserves_unrelated_and_grouped_peer_silence_deadlines() {
     insert_window(&handler, &alpha, 1).await;
     insert_window(&handler, &alpha, 2).await;
     create_grouped_session(&handler, beta.as_str(), &alpha).await;
+    handler.wait_for_initial_panes_for_test().await;
     enable_global_monitor_silence(&handler).await;
 
     let unrelated = WindowTarget::with_window(alpha.clone(), 0);
     let beta_one = WindowTarget::with_window(beta.clone(), 1);
     let beta_two = WindowTarget::with_window(beta.clone(), 2);
-    let unrelated_before = handler
-        .silence_timer_snapshot_for_test(&unrelated)
-        .expect("unrelated timer is armed");
+    let unrelated_before =
+        super::silence_fanout::settled_timer_snapshot(&handler, &unrelated).await;
     let one_before = handler
         .silence_timer_snapshot_for_test(&beta_one)
         .expect("first grouped timer is armed");
@@ -215,18 +215,18 @@ async fn swap_window_across_sessions_preserves_silence_deadlines_and_identities(
     create_session(&handler, alpha.as_str()).await;
     create_session(&handler, beta.as_str()).await;
     insert_window(&handler, &alpha, 1).await;
+    handler.wait_for_initial_panes_for_test().await;
     enable_global_monitor_silence(&handler).await;
 
     let unrelated = WindowTarget::with_window(alpha.clone(), 0);
     let source = WindowTarget::with_window(alpha.clone(), 1);
     let target = WindowTarget::with_window(beta.clone(), 0);
+    let unrelated_before =
+        super::silence_fanout::settled_timer_snapshot(&handler, &unrelated).await;
     let base_deadline = tokio::time::Instant::now() + Duration::from_secs(120);
     handler.replace_silence_timer_deadline_for_test(&source, base_deadline);
     handler
         .replace_silence_timer_deadline_for_test(&target, base_deadline + Duration::from_secs(13));
-    let unrelated_before = handler
-        .silence_timer_snapshot_for_test(&unrelated)
-        .expect("unrelated timer is armed");
     let source_before = handler
         .silence_timer_snapshot_for_test(&source)
         .expect("cross-session source timer is armed");
@@ -303,12 +303,12 @@ async fn swap_window_across_sessions_moves_silence_alert_and_expired_timer_with_
         let mut state = handler.state.lock().await;
         let _ = state
             .sessions
-            .session_mut(&alpha)
+            .session_setup(&alpha)
             .expect("alpha exists")
             .clear_all_winlink_alert_flags(source.window_index());
         let _ = state
             .sessions
-            .session_mut(&beta)
+            .session_setup(&beta)
             .expect("beta exists")
             .clear_all_winlink_alert_flags(target.window_index());
     }

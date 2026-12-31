@@ -1,5 +1,5 @@
 <picture><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-left-spacer.svg"><img align="left" alt="" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture>
-<div><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-top-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-top-light-v4.svg"><img align="right" alt="" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-heading-overview-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-heading-overview-light-v4.svg"><img align="right" alt="Overview" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture><a href="#what-is-rmux"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-what-is-rmux-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-what-is-rmux-light-v4.svg"><img align="right" alt="What is RMUX?" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="#features"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-features-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-features-light-v4.svg"><img align="right" alt="Features" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="#quick-start"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-quick-start-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-quick-start-light-v4.svg"><img align="right" alt="Quick Start" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="#demos"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-demos-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-demos-light-v4.svg"><img align="right" alt="Demos" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-rule-overview-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-rule-overview-light-v4.svg"><img align="right" alt="" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-heading-usage-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-heading-usage-light-v4.svg"><img align="right" alt="Usage" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture><a href="#installation"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-installation-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-installation-light-v4.svg"><img align="right" alt="Installation" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="#web-sharing"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-web-sharing-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-web-sharing-light-v4.svg"><img align="right" alt="Web Sharing" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="#claude-teammate-mode"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-claude-agents-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-claude-agents-light-v4.svg"><img align="right" alt="Claude Agents" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="https://pypi.org/project/librmux/"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-python-sdk-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-python-sdk-light-v4.svg"><img align="right" alt="Python SDK" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="https://www.npmjs.com/package/@rmux/sdk"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-typescript-sdk-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-typescript-sdk-light-v4.svg"><img align="right" alt="TypeScript SDK" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-rule-usage-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-rule-usage-light-v4.svg"><img align="right" alt="" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-heading-resources-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-heading-resources-light-v4.svg"><img align="right" alt="Resources" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture><a href="#documentation"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-documentation-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-documentation-light-v4.svg"><img align="right" alt="Documentation" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="docs/benchmarks.md"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-benchmarks-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-benchmarks-light-v4.svg"><img align="right" alt="Benchmarks" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="https://rmux.io/docs/examples/"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-examples-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-examples-light-v4.svg"><img align="right" alt="Examples" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="https://rmux.io/docs/faq/"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-faq-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-faq-light-v4.svg"><img align="right" alt="FAQ" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="CONTRIBUTING.md"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-contributing-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-contributing-light-v4.svg"><img align="right" alt="Contributing" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-bottom-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-bottom-light-v4.svg"><img align="right" alt="" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></div>
+<div><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-top-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-top-light-v4.svg"><img align="right" alt="" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-heading-overview-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-heading-overview-light-v4.svg"><img align="right" alt="Overview" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture><a href="#what-is-rmux"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-what-is-rmux-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-what-is-rmux-light-v4.svg"><img align="right" alt="What is RMUX?" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="#features"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-features-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-features-light-v4.svg"><img align="right" alt="Features" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="#quick-start"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-quick-start-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-quick-start-light-v4.svg"><img align="right" alt="Quick Start" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="#demos"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-demos-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-demos-light-v4.svg"><img align="right" alt="Demos" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-rule-overview-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-rule-overview-light-v4.svg"><img align="right" alt="" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-heading-usage-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-heading-usage-light-v4.svg"><img align="right" alt="Usage" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture><a href="#installation"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-installation-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-installation-light-v4.svg"><img align="right" alt="Installation" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="#web-sharing"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-web-sharing-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-web-sharing-light-v4.svg"><img align="right" alt="Web Sharing" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="#claude-teammate-mode"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-claude-agents-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-claude-agents-light-v4.svg"><img align="right" alt="Claude Agents" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a>  <picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-rule-usage-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-rule-usage-light-v4.svg"><img align="right" alt="" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-heading-resources-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-heading-resources-light-v4.svg"><img align="right" alt="Resources" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture><a href="#documentation"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-documentation-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-documentation-light-v4.svg"><img align="right" alt="Documentation" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="docs/benchmarks.md"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-benchmarks-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-benchmarks-light-v4.svg"><img align="right" alt="Benchmarks" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="https://rmux.io/docs/examples/"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-examples-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-examples-light-v4.svg"><img align="right" alt="Examples" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="https://rmux.io/docs/faq/"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-faq-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-faq-light-v4.svg"><img align="right" alt="FAQ" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><a href="CONTRIBUTING.md"><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-contributing-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-item-contributing-light-v4.svg"><img align="right" alt="Contributing" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></a><picture><source media="(min-width: 1360px) and (prefers-color-scheme: dark)" srcset="docs/sidebar/readme-desktop-sidebar-row-bottom-dark-v4.svg"><source media="(min-width: 1360px)" srcset="docs/sidebar/readme-desktop-sidebar-row-bottom-light-v4.svg"><img align="right" alt="" src="docs/sidebar/readme-mobile-spacer-v5.svg"></picture></div>
 
 <div align="center">
 
@@ -37,7 +37,7 @@
   <a href="#verification"><img src="https://img.shields.io/badge/unsafe-restricted-success.svg" alt="Unsafe policy"></a>
   <a href="https://github.com/Helvesec/rmux/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/Helvesec/rmux/ci.yml?branch=main&amp;event=push&amp;label=CI" alt="CI"></a>
   <a href="https://www.bestpractices.dev/projects/13290"><img src="https://www.bestpractices.dev/projects/13290/badge" alt="OpenSSF Best Practices"></a>
-  <a href="https://github.com/Helvesec/rmux/releases/tag/v0.10.0"><img src="https://img.shields.io/badge/rmux-0.10.0-informational.svg" alt="rmux 0.10.0"></a>
+  <a href="https://github.com/Helvesec/rmux/releases/tag/v0.11.1"><img src="https://img.shields.io/badge/rmux-0.11.1-informational.svg" alt="rmux 0.11.1"></a>
 </p>
 
 </div>
@@ -45,9 +45,8 @@
 <br clear="all">
 
 > [!NOTE]
-> RMUX now has an E2E web multiplexing feature. [Learn more in the docs.](docs/web-share.md)
+> **RMUX 0.11.1 is out.** [Release notes](https://github.com/Helvesec/rmux/releases/tag/v0.11.1).
 >
-> RMUX now provides Python and TypeScript SDKs: [librmux](https://pypi.org/project/librmux/), [@rmux/sdk](https://www.npmjs.com/package/@rmux/sdk).
 >
 > If you have a feature request or want to report anything, please [file an issue](https://github.com/Helvesec/rmux/issues).
 
@@ -63,17 +62,16 @@
 
 RMUX is an async, typed terminal multiplexer engine written in Rust. It implements 90+ `tmux` commands and runs natively on Linux, macOS, and Windows with no WSL required.
 
-Use it as a standalone CLI, embed it in Rust terminal apps, or drive it through typed SDKs for Rust, Python, and TypeScript.
+Use it as a standalone CLI, embed it in Rust terminal apps, or automate it through the Rust SDK.
 
 <a id="features"></a>
 
 ## ✨ Features
 
-- **Universal engine:** typed SDKs for Rust, Python, and TypeScript.
+- **Rust SDK:** create sessions, control panes, read output and wait for terminal state.
 - **Native cross-platform runtime:** Linux, macOS, and Windows backends.
 - **tmux-compatible command surface:** 90+ commands covered by focused compatibility tests.
-- **Engineered and optimized for speed:** see [Benchmarks](docs/benchmarks.md).
-- **Web Share:** browser-shared sessions with hybrid post-quantum end-to-end encryption.
+- **Web Share (experimental):** share a terminal in a browser with end-to-end encryption.
 - **Ratatui widget:** render live RMUX panes inside Rust terminal applications.
 - **Local daemon architecture:** shells, panes, windows, sessions, and scrollback stay on your machine.
 
@@ -115,33 +113,20 @@ Use `rmux -V` for the installed version.
 
 | Platform / manager | Command |
 | :--- | :--- |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/install/apple.svg"><img src="docs/install/apple-light.svg" width="28" alt="macOS"></picture> / Homebrew | `brew install rmux` |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/install/windows.svg"><img src="docs/install/windows-light.svg" width="28" alt="Windows"></picture> / WinGet | `winget install rmux` |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/install/apple.svg"><img src="docs/install/apple-light.svg" width="28" alt="macOS"></picture> / [Homebrew Core](https://formulae.brew.sh/formula/rmux) (0.11.1) | `brew install rmux` |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/install/windows.svg"><img src="docs/install/windows-light.svg" width="28" alt="Windows"></picture> / [WinGet](https://github.com/microsoft/winget-pkgs/tree/master/manifests/h/Helvesec/RMUX/0.11.1) (0.11.1) | `winget install rmux` |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/install/windows.svg"><img src="docs/install/windows-light.svg" width="28" alt="Windows"></picture> / Scoop | `scoop bucket add rmux https://github.com/Helvesec/scoop-rmux && scoop install rmux` |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/install/windows.svg"><img src="docs/install/windows-light.svg" width="28" alt="Windows"></picture> / Chocolatey | `choco install rmux` |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/install/windows.svg"><img src="docs/install/windows-light.svg" width="28" alt="Windows"></picture> / [Chocolatey](https://community.chocolatey.org/packages/rmux/0.11.1) (0.11.1) | `choco install rmux` |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/install/linux.svg"><img src="docs/install/linux-light.svg" width="28" alt="Linux"></picture> / APT | See the [APT setup guide](https://rmux.io/docs/get-started/) |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/install/linux.svg"><img src="docs/install/linux-light.svg" width="28" alt="Linux"></picture> / DNF | See the [DNF setup guide](https://rmux.io/docs/get-started/) |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/install/linux.svg"><img src="docs/install/linux-light.svg" width="28" alt="Linux"></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="docs/install/apple.svg"><img src="docs/install/apple-light.svg" width="28" alt="macOS"></picture> / Nix | `nix profile install github:Helvesec/rmux` |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/install/rust.svg"><img src="docs/install/rust-light.svg" width="28" alt="Rust"></picture> / Cargo | `cargo install rmux --locked` |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/install/linux.svg"><img src="docs/install/linux-light.svg" width="28" alt="Linux"></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="docs/install/apple.svg"><img src="docs/install/apple-light.svg" width="28" alt="macOS"></picture> / Nix | `nix profile install github:Helvesec/rmux/v0.11.1` |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/install/rust.svg"><img src="docs/install/rust-light.svg" width="28" alt="Rust"></picture> / Cargo | `cargo install rmux --version 0.11.1 --locked` |
 
-Direct downloads (`.tar.gz`, `.deb`, `.rpm`, `.zip`) are available from the [v0.10.0 GitHub Release](https://github.com/Helvesec/rmux/releases/tag/v0.10.0).
+Direct downloads (`.tar.gz`, `.deb`, `.rpm`, `.zip`) are available from the
+[v0.11.1 release](https://github.com/Helvesec/rmux/releases/tag/v0.11.1).
+Keep the full archive together and run its `install.sh` or `install.ps1`.
 
-Package managers can lag while registries review new releases; use the versioned
-GitHub Release download when a manager has not caught up yet.
-
-On Windows, extract the complete `.zip` and add the extracted package root to
-`PATH`. Keep `rmux.exe`, `rmux-daemon.exe`, and `libexec/rmux/rmux.exe`
-together; copying only the public executable is not a valid installation.
-
-For Unix `.tar.gz` downloads, run `./install.sh --prefix ~/.local` from the
-extracted archive. The installer preserves the required `bin/` and `libexec/`
-layout so the tiny public CLI can always reach its full helper.
-
-Release packages may use a tiny public CLI for hot detached commands and a
-private full CLI helper for complex tmux-compatible command forms. Windows
-packages ship `rmux.exe` as the tiny dispatcher and keep the full CLI under
-`libexec/rmux/rmux.exe`. Set `RMUX_DISABLE_TINY_CLI=1` to force the full helper
-while diagnosing CLI compatibility issues.
+See [Windows setup](docs/windows.md) for ZIP installation and removal.
 
 <a id="claude-teammate-mode"></a>
 
@@ -162,9 +147,7 @@ rmux claude [args]
 RMUX opens an attached session and automatically passes `--teammate-mode tmux`
 along with your `[args]` straight to Claude.
 
-How it works under the hood: to route commands properly, RMUX prepends a
-private `tmux` shim to Claude's `PATH`. This is strictly scoped to the Claude
-process and will not conflict with your system `tmux` installation.
+RMUX handles Claude's tmux commands without changing your system tmux installation.
 
 Install RMUX's user-level Claude Code skill when you want Claude to remember
 the RMUX CLI, SDK, web-share, and automation patterns outside this repository:
@@ -173,53 +156,31 @@ the RMUX CLI, SDK, web-share, and automation patterns outside this repository:
 rmux claude install-skill
 ```
 
-The skill is installed under your Claude profile (`~/.claude/skills/rmux` on
-Linux/macOS, `%USERPROFILE%\.claude\skills\rmux` on Windows). The repository
-keeps the source copy at `resources/claude/skills/rmux/SKILL.md` so the project
-can package and install it without a hidden `.claude` source-tree directory.
-
 Note: Requires `claude` to be installed on your machine.
 
 <a id="configuration"></a>
 
 ## ⚙️ Configuration
 
-RMUX reads `.rmux.conf` from standard system and user locations.
+Put your configuration in `~/.rmux.conf` on Linux/macOS or
+`%USERPROFILE%\.rmux.conf` on Windows. RMUX also reads tmux-style configuration.
 
-On Linux and macOS:
-
-```text
-/etc/rmux.conf
-~/.rmux.conf
-$XDG_CONFIG_HOME/rmux/rmux.conf
-~/.config/rmux/rmux.conf
-```
-
-On Windows:
-
-```text
-%XDG_CONFIG_HOME%\rmux\rmux.conf
-%USERPROFILE%\.rmux.conf
-%APPDATA%\rmux\rmux.conf
-%RMUX_CONFIG_FILE%
-```
-
-If no RMUX config is found, RMUX can parse standard `tmux.conf` paths on a best-effort basis. Unsupported plugin lines are reported without aborting startup. Disable this fallback with `RMUX_DISABLE_TMUX_FALLBACK=1`.
+See the [configuration guide](docs/human-friendly-config.md) for examples,
+key bindings and file locations.
 
 <a id="web-sharing"></a>
 
 ## 🌐 Web Sharing
 
-Share a pane or session in a browser while terminal execution remains local.
+Share a pane or session in a browser while commands keep running locally.
+Web Share is experimental.
 
 ```sh
-rmux web-share
-rmux new-session -d -s work
 rmux web-share -t work
-rmux web-share --tunnel-provider localhost-run
 ```
 
-Web Share uses hybrid post-quantum end-to-end encryption and can run over loopback, a tunnel provider, or your own ingress.
+Terminal output is end-to-end encrypted. For 0.11, keep the default local
+connection; remote access has not been validated for this release.
 
 - [Repository Web Share overview](docs/web-share.md)
 - [Web Share docs](https://rmux.io/docs/web-share/)
@@ -230,20 +191,20 @@ Web Share uses hybrid post-quantum end-to-end encryption and can run over loopba
 
 ## 🧰 Scripting & API
 
-The SDKs connect to the local RMUX daemon and expose sessions, panes, streams, waits, and snapshots for automation.
+The Rust SDK connects to your local RMUX server. Create sessions and panes,
+send input, read output, and wait for text or process events.
 
 ```sh
-cargo add rmux-sdk
-pip install librmux
-npm install @rmux/sdk
+cargo add rmux-sdk@0.11.1
 ```
 
-- Rust SDK: [`rmux-sdk`](https://crates.io/crates/rmux-sdk)
-- Python SDK: [`librmux`](https://pypi.org/project/librmux/)
-- TypeScript SDK: [`@rmux/sdk`](https://www.npmjs.com/package/@rmux/sdk)
+- Rust SDK: [`rmux-sdk`](https://crates.io/crates/rmux-sdk), [0.11 API reference](https://docs.rs/rmux-sdk/0.11.1/rmux_sdk/)
 - [API reference](https://rmux.io/docs/api/)
 - [Examples](https://rmux.io/docs/examples/)
 - [Repository SDK overview](docs/scripting-sdk.md)
+
+The [Python and TypeScript packages](docs/scripting-sdk.md#additional-language-sdk-scope)
+target RMUX 0.6, not 0.11.
 
 <a id="documentation"></a>
 
@@ -255,7 +216,9 @@ The full documentation is available at [rmux.io/docs](https://rmux.io/docs/).
 - [CLI reference](https://rmux.io/docs/cli/)
 - [Examples](https://rmux.io/docs/examples/)
 - [API reference](https://rmux.io/docs/api/)
-- [Human-friendly config](docs/human-friendly-config.md)
+- [Configuration](docs/human-friendly-config.md)
+- [Windows setup](docs/windows.md)
+- [Terminal graphics](docs/terminal-graphics.md)
 - [Web Share](https://rmux.io/docs/web-share/)
 
 ## 🏗️ Architecture
@@ -271,6 +234,8 @@ The full documentation is available at [rmux.io/docs](https://rmux.io/docs/).
 </div>
 
 RMUX keeps shells, sessions, windows, panes, and PTY processes inside the local daemon. Local clients attach via IPC. Web Share exposes only the selected pane or session through an end-to-end encrypted WebSocket.
+
+<a id="verification"></a>
 
 ## 🧪 Verification
 

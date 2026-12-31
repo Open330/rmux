@@ -20,6 +20,7 @@ impl RuntimeFormatContext<'_> {
                 state
                     .pane_pid_in_window(session_name, window_index, pane.index())
                     .ok()
+                    .filter(|pid| *pid != 0)
             })
     }
 
@@ -33,6 +34,7 @@ impl RuntimeFormatContext<'_> {
             state
                 .pane_pid_in_window(session_name, window_index, pane.index())
                 .ok()
+                .filter(|pid| *pid != 0)
                 .and_then(process::current_path)
         };
         let profile_cwd = || {
@@ -85,6 +87,7 @@ impl RuntimeFormatContext<'_> {
                 state
                     .pane_pid_in_window(session_name, window_index, pane.index())
                     .ok()
+                    .filter(|pid| *pid != 0)
                     .and_then(process::command_name)
             })
             .or_else(|| {
@@ -121,17 +124,14 @@ impl RuntimeFormatContext<'_> {
                     .and_then(|name| name.to_str())
                     .map(str::to_owned)
             });
-        let foreground_name = self.pane_foreground_pid().and_then(process::command_name);
-        match (foreground_name, runtime_name, shell_name) {
-            (Some(foreground), Some(runtime), Some(shell))
-                if foreground == shell && runtime != shell =>
-            {
-                Some(runtime)
-            }
-            (Some(foreground), _, _) => Some(foreground),
-            (None, Some(runtime), _) => Some(runtime),
-            (None, None, shell) => shell,
-        }
+        let pid = self.pane_foreground_pid();
+        crate::foreground_probe::unix_foreground_command(
+            pid,
+            runtime_name,
+            shell_name,
+            crate::foreground_probe::launch_script(state, pane.id(), pid),
+        )
+        .map(|(name, _)| name)
     }
 }
 
