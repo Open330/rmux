@@ -92,7 +92,14 @@ impl ShellTaskProfile {
     }
 
     fn shell_command(&self, command: &str) -> StdCommand {
-        let mut child = crate::terminal::shell_std_command(&self.shell, &self.cwd, command);
+        let mut child = crate::terminal::job_std_command(
+            &self.shell,
+            &self.cwd,
+            command,
+            self.raw_environment
+                .iter()
+                .map(|(name, value)| (name.as_os_str(), value.as_os_str())),
+        );
         child.current_dir(&self.cwd).env_clear();
         for (name, value) in &self.raw_environment {
             child.env(name, value);

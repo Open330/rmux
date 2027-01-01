@@ -5,6 +5,8 @@ use std::process::Command as StdCommand;
 use rmux_pty::ChildCommand;
 
 #[cfg(windows)]
+use super::direct_command::{direct_command, DirectCommand};
+#[cfg(windows)]
 use super::executable_name;
 #[cfg(windows)]
 use rmux_os::command::cmd_c_verbatim_tail;
@@ -61,6 +63,23 @@ impl ShellSpec {
             }
             #[cfg(windows)]
             ShellKind::Batch | ShellKind::Other => cmd_double_quoted(&value),
+        }
+    }
+
+    /// The program `command` starts, when PowerShell would add nothing but
+    /// its start-up time.
+    #[cfg(windows)]
+    pub(super) fn direct_command(
+        &self,
+        cwd: &Path,
+        command: &str,
+        search_path: &std::ffi::OsStr,
+    ) -> Option<DirectCommand> {
+        match self.kind {
+            ShellKind::PowerShell | ShellKind::WindowsPowerShell => {
+                direct_command(command, cwd, search_path)
+            }
+            _ => None,
         }
     }
 

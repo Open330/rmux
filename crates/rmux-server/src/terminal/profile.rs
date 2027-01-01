@@ -13,10 +13,10 @@ use super::shell_resolver::CLIENT_SHELL_ENV;
 use super::shell_resolver::{resolve_profile_shell, resolve_shell_path};
 use super::shell_spec::{CommandArgv0, ShellSpec};
 use super::{
-    base_process_environment, environment_from_os_pairs, executable_name,
+    base_process_environment, environment_from_os_pairs, executable_name, job_std_command,
     mux_environment_socket_path, parse_environment_assignments, raw_process_environment,
     remove_environment_value, resolve_working_directory, set_environment_value,
-    set_raw_environment_value, shell_command_window_name, shell_program_name, shell_std_command,
+    set_raw_environment_value, shell_command_window_name, shell_program_name,
     suppress_client_shell_environment, suppress_terminal_program_environment,
     SessionBaseEnvironment, TerminalProfile,
 };
@@ -456,7 +456,7 @@ impl TerminalProfile {
     }
 
     pub(crate) fn shell_std_command(&self, command: &str) -> Command {
-        shell_std_command(&self.shell, &self.cwd, command)
+        job_std_command(&self.shell, &self.cwd, command, self.raw_environment())
     }
 
     pub(crate) fn attach_shell_command(&self, command: String) -> AttachShellCommand {
@@ -480,6 +480,14 @@ impl TerminalProfile {
     /// A display-popup job also uses the shell's file name as `argv[0]` on Unix.
     /// Generic shell-command users keep the shell's path.
     pub(crate) fn popup_job_child_command(&self, command: &str) -> ChildCommand {
+        #[cfg(windows)]
+        if let Some(direct) = ShellSpec::new(&self.shell).direct_command(
+            &self.cwd,
+            command,
+            super::search_path(self.raw_environment()),
+        ) {
+            return ChildCommand::new(direct.program).args(direct.args);
+        }
         ShellSpec::new(&self.shell).named_command_child(&self.cwd, command, CommandArgv0::ShellName)
     }
 
