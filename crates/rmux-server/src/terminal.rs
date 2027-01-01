@@ -13,6 +13,8 @@ use rmux_proto::{ProcessCommand, RmuxError};
 use rmux_pty::{ChildCommand, PtyChild, PtyMaster, RmuxShell, TerminalSize as PtyTerminalSize};
 use tokio::runtime::Handle;
 
+#[cfg(windows)]
+mod direct_command;
 mod profile;
 mod shell_resolver;
 mod shell_spec;
@@ -289,6 +291,36 @@ pub(crate) fn shell_std_command(shell: &Path, cwd: &Path, command: &str) -> Comm
     let mut command = ShellSpec::new(shell).command_std_child(cwd, command);
     configure_hidden_std_helper(&mut command);
     command
+}
+
+/// The process for a run-shell, status or hook job: the program itself when the
+/// line needs no shell (Windows PowerShell only), else the shell running it.
+pub(crate) fn job_std_command<'a>(
+    shell: &Path,
+    cwd: &Path,
+    command: &str,
+    environment: impl IntoIterator<Item = (&'a OsStr, &'a OsStr)>,
+) -> Command {
+    #[cfg(windows)]
+    if let Some(direct) =
+        ShellSpec::new(shell).direct_command(cwd, command, search_path(environment))
+    {
+        let mut process = Command::new(direct.program);
+        process.args(direct.args).current_dir(cwd);
+        configure_hidden_std_helper(&mut process);
+        return process;
+    }
+    #[cfg(not(windows))]
+    let _ = environment;
+    shell_std_command(shell, cwd, command)
+}
+
+#[cfg(windows)]
+fn search_path<'a>(environment: impl IntoIterator<Item = (&'a OsStr, &'a OsStr)>) -> &'a OsStr {
+    environment
+        .into_iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("PATH"))
+        .map_or(OsStr::new(""), |(_, value)| value)
 }
 
 #[cfg(windows)]
